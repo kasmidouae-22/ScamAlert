@@ -1,11 +1,9 @@
-
-
 @extends('admin.layouts.app')
 
 {{-- Titre de la page --}}
 @section('title', 'Détails du signalement')
 
-{{-- Titre affiché dans l'en-tête --}}
+{{-- Titre affiché dans l’en-tête --}}
 @section('page-heading')
     Détails du signalement
 @endsection
@@ -21,7 +19,6 @@
             <p>Consultez toutes les informations de ce signalement.</p>
         </div>
 
-        {{-- Retour vers la liste des signalements --}}
         <a href="{{ route('admin.reports.index') }}" class="back-btn">
             <i class="fas fa-arrow-left"></i>
             Retour
@@ -39,22 +36,26 @@
 
             <div class="info-item full-width">
                 <label>Titre du signalement</label>
-                <p>{{ $report->title }}</p>
+                <p>{{ $report->title ?: 'Titre non disponible' }}</p>
             </div>
 
             <div class="info-item full-width">
                 <label>Description complète</label>
-                <p class="description-text">{{ $report->description }}</p>
+                <p class="description-text">
+                    {{ $report->description ?: 'Aucune description disponible.' }}
+                </p>
             </div>
 
             <div class="info-item">
                 <label>Catégorie</label>
-                <p>{{ $report->category->name ?? 'Non classée' }}</p>
+                <p>{{ $report->category?->name ?? 'Non classée' }}</p>
             </div>
 
             <div class="info-item">
                 <label>Date de création</label>
-                <p>{{ $report->created_at->format('d/m/Y à H:i') }}</p>
+                <p>
+                    {{ $report->created_at?->format('d/m/Y à H:i') ?? 'Date non disponible' }}
+                </p>
             </div>
 
             <div class="info-item">
@@ -68,7 +69,7 @@
                     <span class="status-badge status-rejected">Rejeté</span>
                 @else
                     <span class="status-badge status-other">
-                        {{ $report->status }}
+                        {{ $report->status ?: 'Non défini' }}
                     </span>
                 @endif
             </div>
@@ -87,12 +88,12 @@
 
             <div class="info-item">
                 <label>Nom complet</label>
-                <p>{{ $report->user->name ?? 'Utilisateur inconnu' }}</p>
+                <p>{{ $report->user?->name ?? 'Utilisateur inconnu' }}</p>
             </div>
 
             <div class="info-item">
                 <label>Adresse e-mail</label>
-                <p>{{ $report->user->email ?? 'Non disponible' }}</p>
+                <p>{{ $report->user?->email ?? 'Non disponible' }}</p>
             </div>
 
         </div>
@@ -110,7 +111,7 @@
             <div class="risk-box">
                 <label>Score de risque</label>
                 <div class="risk-score">
-                    {{ $report->risk_score }}<small>/255</small>
+                    {{ $report->risk_score ?? 0 }}<small>/255</small>
                 </div>
             </div>
 
@@ -127,12 +128,17 @@
                         <i class="fas fa-exclamation-circle"></i>
                         Moyen
                     </span>
-                @else
+                @elseif($report->risk_level === 'low')
                     <span class="risk-badge risk-low">
                         <i class="fas fa-check-circle"></i>
                         Faible
                     </span>
+                @else
+                    <span class="risk-badge status-other">
+                        Non défini
+                    </span>
                 @endif
+
             </div>
 
         </div>
@@ -147,44 +153,135 @@
 
         <div class="info-grid">
 
+            {{-- URL suspecte --}}
             <div class="info-item">
-                <label><i class="fas fa-link"></i> URL suspecte</label>
-                <p>{{ $report->suspicious_url ?: 'Aucune URL fournie' }}</p>
+                <label>
+                    <i class="fas fa-link"></i>
+                    URL suspecte
+                </label>
+
+                @if($report->suspicious_url)
+                    <p class="suspicious-value">
+                        {{ $report->suspicious_url }}
+                    </p>
+                @else
+                    <p>Aucune URL fournie</p>
+                @endif
             </div>
 
+            {{-- Téléphone suspect --}}
             <div class="info-item">
-                <label><i class="fas fa-phone"></i> Téléphone suspect</label>
-                <p>{{ $report->suspicious_phone ?: 'Aucun téléphone fourni' }}</p>
+                <label>
+                    <i class="fas fa-phone"></i>
+                    Téléphone suspect
+                </label>
+
+                @if($report->suspicious_phone)
+                    <div class="copy-field">
+                        <p class="suspicious-value">
+                            {{ $report->suspicious_phone }}
+                        </p>
+
+                        <button
+                            type="button"
+                            class="copy-btn"
+                            data-copy="{{ $report->suspicious_phone }}"
+                            aria-label="Copier le numéro de téléphone"
+                        >
+                            <i class="fas fa-copy"></i>
+                            Copier
+                        </button>
+                    </div>
+                @else
+                    <p>Aucun téléphone fourni</p>
+                @endif
             </div>
 
+            {{-- E-mail suspect --}}
             <div class="info-item">
-                <label><i class="fas fa-envelope"></i> E-mail suspect</label>
-                <p>{{ $report->suspicious_email ?: 'Aucun e-mail fourni' }}</p>
+                <label>
+                    <i class="fas fa-envelope"></i>
+                    E-mail suspect
+                </label>
+
+                @if($report->suspicious_email)
+                    <div class="copy-field">
+                        <p class="suspicious-value">
+                            {{ $report->suspicious_email }}
+                        </p>
+
+                        <button
+                            type="button"
+                            class="copy-btn"
+                            data-copy="{{ $report->suspicious_email }}"
+                            aria-label="Copier l'adresse e-mail"
+                        >
+                            <i class="fas fa-copy"></i>
+                            Copier
+                        </button>
+                    </div>
+                @else
+                    <p>Aucun e-mail fourni</p>
+                @endif
             </div>
 
         </div>
+
+        {{-- Message de confirmation de copie --}}
+        <div id="copy-message" class="copy-message" role="status" aria-live="polite"></div>
+
     </div>
 
-    {{-- Capture d'écran du signalement --}}
+    {{-- Pièce jointe du signalement --}}
     <div class="details-card">
+
         <div class="card-heading">
-            <i class="fas fa-image"></i>
-            <h3>Capture d'écran</h3>
+            <i class="fas fa-images"></i>
+            <h3>Pièce jointe du signalement</h3>
         </div>
 
         @if($report->screenshot)
+
             <div class="screenshot-container">
-                <img
-                    src="{{ asset('storage/' . $report->screenshot) }}"
-                    alt="Capture d'écran du signalement"
-                >
+
+                <div class="screenshot-preview">
+                    <img
+                        src="{{ asset('storage/' . $report->screenshot) }}"
+                        alt="Capture d'écran du signalement"
+                        loading="lazy"
+                    >
+                </div>
+
+                <div class="screenshot-info">
+
+                    <div class="screenshot-filename">
+                        <i class="fas fa-file-image"></i>
+                        <span>{{ basename($report->screenshot) }}</span>
+                    </div>
+
+                    <a
+                        href="{{ asset('storage/' . $report->screenshot) }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="screenshot-open-btn"
+                    >
+                        <i class="fas fa-external-link-alt"></i>
+                        Voir l'image en taille réelle
+                    </a>
+
+                </div>
+
             </div>
+
         @else
-            <p class="no-screenshot">
+
+            <div class="no-screenshot">
                 <i class="fas fa-image"></i>
-                Aucune capture d'écran disponible.
-            </p>
+                <p>Aucune pièce jointe disponible pour ce signalement.</p>
+            </div>
+
         @endif
+
     </div>
 
     {{-- Historique des révisions --}}
@@ -195,7 +292,7 @@
             <h3>Historique des révisions</h3>
         </div>
 
-        @if(isset($reviews) && $reviews->count() > 0)
+        @if(isset($reviews) && $reviews->isNotEmpty())
 
             @foreach($reviews as $review)
 
@@ -215,25 +312,25 @@
                             </span>
                         @else
                             <span class="status-badge status-other">
-                                {{ $review->decision }}
+                                {{ $review->decision ?: 'Décision non définie' }}
                             </span>
                         @endif
 
                         <span class="review-date">
-                            {{ $review->created_at->format('d/m/Y à H:i') }}
+                            {{ $review->created_at?->format('d/m/Y à H:i') ?? 'Date non disponible' }}
                         </span>
 
                     </div>
 
                     <div class="review-comment">
                         <label>Commentaire de l'administration</label>
-                        <p>{{ $review->comment }}</p>
+                        <p>{{ $review->comment ?: 'Aucun commentaire disponible.' }}</p>
                     </div>
 
                     <small class="review-admin">
                         <i class="fas fa-user-shield"></i>
                         Administrateur :
-                        {{ $review->admin->name ?? 'Non disponible' }}
+                        {{ $review->admin?->name ?? 'Non disponible' }}
                     </small>
 
                 </div>
@@ -381,6 +478,79 @@
         white-space: pre-wrap;
     }
 
+    /* Informations suspectes */
+    .suspicious-value {
+        color: #22D3EE !important;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    /* Zone contenant la valeur et le bouton Copier */
+    .copy-field {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .copy-field p {
+        flex: 1;
+        min-width: 0;
+    }
+
+    /* Bouton Copier */
+    .copy-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 8px 12px;
+        border: 1px solid rgba(34, 211, 238, 0.25);
+        border-radius: 7px;
+        background: rgba(34, 211, 238, 0.10);
+        color: #22D3EE;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: 0.3s;
+        white-space: nowrap;
+    }
+
+    .copy-btn:hover {
+        background: rgba(34, 211, 238, 0.22);
+        color: #FFFFFF;
+        transform: translateY(-2px);
+    }
+
+    .copy-btn:focus-visible {
+        outline: 2px solid #22D3EE;
+        outline-offset: 3px;
+    }
+
+    /* Message de confirmation */
+    .copy-message {
+        display: none;
+        margin-top: 18px;
+        padding: 11px 14px;
+        border-radius: 8px;
+        background: rgba(34, 197, 94, 0.12);
+        border: 1px solid rgba(34, 197, 94, 0.25);
+        color: #86EFAC;
+        font-size: 13px;
+    }
+
+    .copy-message.visible {
+        display: block;
+    }
+
+    .copy-message.error {
+        background: rgba(239, 68, 68, 0.12);
+        border-color: rgba(239, 68, 68, 0.25);
+        color: #FCA5A5;
+    }
+
     /* Score et niveau de risque */
     .risk-grid {
         display: grid;
@@ -441,25 +611,83 @@
         background: rgba(148, 163, 184, 0.13);
     }
 
-    /* Capture d'écran */
-    .screenshot-container img {
+    /* Aperçu de la pièce jointe */
+    .screenshot-preview {
+        background: rgba(8, 13, 32, 0.45);
+        border: 1px solid rgba(148, 163, 184, 0.15);
+        border-radius: 12px;
+        padding: 15px;
+        text-align: center;
+    }
+
+    .screenshot-preview img {
         display: block;
         max-width: 100%;
         max-height: 450px;
+        margin: auto;
         object-fit: contain;
-        border-radius: 10px;
-        border: 1px solid rgba(148, 163, 184, 0.15);
+        border-radius: 8px;
     }
 
+    /* Informations du fichier */
+    .screenshot-info {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 15px;
+        margin-top: 15px;
+    }
+
+    .screenshot-filename {
+        color: #94A3B8;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+    }
+
+    .screenshot-filename i {
+        color: #A78BFA;
+        margin-right: 7px;
+    }
+
+    /* Bouton pour ouvrir l'image */
+    .screenshot-open-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        background: rgba(139, 92, 246, 0.15);
+        border: 1px solid rgba(139, 92, 246, 0.3);
+        border-radius: 8px;
+        color: #C4B5FD;
+        text-decoration: none;
+        font-size: 12px;
+        transition: 0.3s;
+    }
+
+    .screenshot-open-btn:hover {
+        background: rgba(139, 92, 246, 0.3);
+        color: #FFFFFF;
+    }
+
+    /* Absence de pièce jointe */
     .no-screenshot {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 18px;
+        background: rgba(8, 13, 32, 0.45);
+        border-radius: 10px;
         color: #94A3B8;
         font-size: 13px;
+    }
+
+    .no-screenshot p {
         margin: 0;
     }
 
     .no-screenshot i {
         color: #A78BFA;
-        margin-right: 8px;
     }
 
     /* Historique des révisions */
@@ -525,6 +753,7 @@
 
     /* Adaptation aux petits écrans */
     @media (max-width: 768px) {
+
         .info-grid,
         .risk-grid {
             grid-template-columns: 1fr;
@@ -537,7 +766,97 @@
         .details-header h2 {
             font-size: 19px;
         }
+
+        .screenshot-info {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .copy-field {
+            align-items: flex-start;
+            flex-direction: column;
+        }
     }
 
 </style>
+@endpush
+
+{{-- Script pour copier les informations suspectes --}}
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const copyButtons = document.querySelectorAll('.copy-btn');
+    const copyMessage = document.getElementById('copy-message');
+
+    // Afficher un message après la copie.
+    function showCopyMessage(message, isError = false) {
+        copyMessage.textContent = message;
+        copyMessage.classList.add('visible');
+        copyMessage.classList.toggle('error', isError);
+    }
+
+    // Copier une valeur dans le presse-papiers.
+    async function copyText(text) {
+
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return;
+        }
+
+        // Méthode de secours pour les navigateurs non compatibles.
+        const temporaryInput = document.createElement('textarea');
+
+        temporaryInput.value = text;
+        temporaryInput.style.position = 'fixed';
+        temporaryInput.style.opacity = '0';
+
+        document.body.appendChild(temporaryInput);
+
+        temporaryInput.select();
+
+        const copied = document.execCommand('copy');
+
+        temporaryInput.remove();
+
+        if (!copied) {
+            throw new Error('La copie a échoué.');
+        }
+    }
+
+    // Écouter les clics sur les boutons Copier.
+    copyButtons.forEach(function (button) {
+
+        button.addEventListener('click', async function () {
+
+            const value = button.dataset.copy;
+            const originalContent = button.innerHTML;
+
+            try {
+
+                await copyText(value);
+
+                button.innerHTML = '<i class="fas fa-check"></i> Copié';
+
+                showCopyMessage('Les informations ont été copiées avec succès.');
+
+                setTimeout(function () {
+                    button.innerHTML = originalContent;
+                }, 2000);
+
+            } catch (error) {
+
+                showCopyMessage(
+                    'Impossible de copier cette information. Veuillez réessayer.',
+                    true
+                );
+
+            }
+
+        });
+
+    });
+
+});
+</script>
 @endpush

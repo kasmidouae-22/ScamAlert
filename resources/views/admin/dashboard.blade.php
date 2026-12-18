@@ -1,15 +1,10 @@
 
-
 {{-- Étendre le layout principal de l'administration --}}
 @extends('admin.layouts.app')
 
-{{-- Définir le titre de la page --}}
 @section('title', 'Dashboard')
-
-{{-- Définir le titre affiché dans la barre supérieure --}}
 @section('page-heading', 'Dashboard')
 
-{{-- Début du contenu principal de la page --}}
 @section('content')
 
 <!-- ==========================================
@@ -23,7 +18,6 @@
         <p>Here's what's happening with your ScamAlert platform today.</p>
     </div>
 
-    <!-- Afficher la date actuelle -->
     <div class="date-display">
         <i class="fas fa-calendar-alt"></i>
         {{ date('d/m/Y') }}
@@ -38,7 +32,6 @@
 
 <section class="stats-grid">
 
-    <!-- Nombre total d'utilisateurs -->
     <div class="stat-card users-card">
         <div class="stat-top">
             <div class="stat-icon">
@@ -56,7 +49,6 @@
     </div>
 
 
-    <!-- Nombre total de signalements -->
     <div class="stat-card reports-card">
         <div class="stat-top">
             <div class="stat-icon">
@@ -69,12 +61,11 @@
 
         <p>
             <i class="fas fa-chart-line"></i>
-            All submitted reports
+            Reports in selected period
         </p>
     </div>
 
 
-    <!-- Signalements en attente -->
     <div class="stat-card pending-card">
         <div class="stat-top">
             <div class="stat-icon">
@@ -92,7 +83,6 @@
     </div>
 
 
-    <!-- Nombre total de conseils -->
     <div class="stat-card tips-card">
         <div class="stat-top">
             <div class="stat-icon">
@@ -113,49 +103,93 @@
 
 
 <!-- ==========================================
-     3. SECTION ANALYTICS
+     2.1 COMPARAISON AVEC LA PÉRIODE PRÉCÉDENTE
 ========================================== -->
 
-<section class="analytics-grid">
+<section class="comparison-section">
 
-    <!-- Graphique dynamique des signalements -->
-    <div class="dashboard-panel">
+    <div class="dashboard-panel comparison-panel">
 
-        <div class="panel-header">
-            <div>
-                <h3>Reports Analytics</h3>
-                <p>Overview of submitted reports</p>
-            </div>
-
-            <span class="period-label">Last 7 months</span>
+        <div class="comparison-icon">
+            <i class="fas fa-chart-line"></i>
         </div>
 
-        <div class="chart-container">
+        <div class="comparison-content">
 
-            <div class="chart-bars">
+            <div class="comparison-heading">
+                <h3>Previous Period Comparison</h3>
+                <p>Comparison with the previous equivalent period</p>
+            </div>
 
-                @foreach($monthlyReports as $month)
+            <div class="comparison-stats">
 
-                    <div class="bar-item">
+                <div class="comparison-item">
+                    <span>Previous Reports</span>
+                    <strong>{{ $comparison['previousTotal'] }}</strong>
+                </div>
 
-                        <!-- Nombre de signalements du mois -->
-                        <strong class="bar-count">
-                            {{ $month['count'] }}
-                        </strong>
+                <div class="comparison-item">
+                    <span>Current Reports</span>
+                    <strong>{{ $totalReports }}</strong>
+                </div>
 
-                        <!-- Barre proportionnelle au nombre de signalements -->
-                        <div
-                            class="bar"
-                            style="height: {{ $month['height'] }}%;"
-                            title="{{ $month['count'] }} reports"
-                        ></div>
+                <div class="comparison-item">
+                    <span>Difference</span>
 
-                        <!-- Nom du mois -->
-                        <span>{{ $month['label'] }}</span>
+                    <strong>
+                        @if($comparison['difference'] > 0)
+                            +{{ $comparison['difference'] }}
+                        @else
+                            {{ $comparison['difference'] }}
+                        @endif
+                    </strong>
+                </div>
 
-                    </div>
+                <div class="comparison-item">
+                    <span>Percentage Change</span>
 
-                @endforeach
+                    <strong class="comparison-change {{ $comparison['direction'] }}">
+
+                        @if($comparison['direction'] === 'increase')
+
+                            <i class="fas fa-arrow-up"></i>
+                            +{{ $comparison['percentage'] }}%
+
+                        @elseif($comparison['direction'] === 'decrease')
+
+                            <i class="fas fa-arrow-down"></i>
+                            {{ $comparison['percentage'] }}%
+
+                        @else
+
+                            <i class="fas fa-minus"></i>
+                            0%
+
+                        @endif
+
+                    </strong>
+                </div>
+
+            </div>
+
+            <div class="comparison-message">
+
+                @if($comparison['direction'] === 'increase')
+
+                    <i class="fas fa-info-circle"></i>
+                    Reports increased compared to the previous period.
+
+                @elseif($comparison['direction'] === 'decrease')
+
+                    <i class="fas fa-info-circle"></i>
+                    Reports decreased compared to the previous period.
+
+                @else
+
+                    <i class="fas fa-info-circle"></i>
+                    No change compared to the previous period.
+
+                @endif
 
             </div>
 
@@ -163,8 +197,100 @@
 
     </div>
 
+</section>
 
-    <!-- Répartition des niveaux de risque -->
+
+<!-- ==========================================
+     3. SECTION ANALYTICS - CHART.JS
+========================================== -->
+
+<section class="analytics-grid">
+
+    <!-- Graphique 1 : Évolution des signalements -->
+
+    <div class="dashboard-panel monthly-panel">
+
+        <div class="panel-header">
+
+            <div>
+                <h3>Reports Analytics</h3>
+                <p>Evolution of submitted reports</p>
+            </div>
+
+            <!-- Filtre temporel et export PDF / EXCEL -->
+
+            <div class="dashboard-actions">
+
+                <form method="GET"
+                      action="{{ route('admin.dashboard') }}"
+                      class="period-filter">
+
+                    <select name="period"
+                            onchange="this.form.submit()"
+                            aria-label="Select statistics period">
+
+                        <option value="7days"
+                            {{ $period === '7days' ? 'selected' : '' }}>
+                            Last 7 days
+                        </option>
+
+                        <option value="30days"
+                            {{ $period === '30days' ? 'selected' : '' }}>
+                            Last 30 days
+                        </option>
+
+                        <option value="3months"
+                            {{ $period === '3months' ? 'selected' : '' }}>
+                            Last 3 months
+                        </option>
+
+                        <option value="6months"
+                            {{ $period === '6months' ? 'selected' : '' }}>
+                            Last 6 months
+                        </option>
+
+                        <option value="12months"
+                            {{ $period === '12months' ? 'selected' : '' }}>
+                            Last 12 months
+                        </option>
+
+                    </select>
+
+                </form>
+
+                <!-- Bouton Export PDF -->
+
+                <a href="{{ route('admin.dashboard.export-pdf', ['period' => $period]) }}"
+                   class="export-pdf-btn">
+
+                    <i class="fas fa-file-pdf"></i>
+                    Export PDF
+
+                </a>
+
+                <!-- Bouton Export Excel -->
+
+                <a href="{{ route('admin.dashboard.export-excel', ['period' => $period]) }}"
+                   class="export-excel-btn">
+
+                    <i class="fas fa-file-excel"></i>
+                    Export Excel
+
+                </a>
+
+            </div>
+
+        </div>
+
+        <div class="chart-container">
+            <canvas id="monthlyReportsChart"></canvas>
+        </div>
+
+    </div>
+
+
+    <!-- Graphique 2 : Répartition des risques -->
+
     <div class="dashboard-panel">
 
         <div class="panel-header">
@@ -174,61 +300,26 @@
             </div>
         </div>
 
-        <div class="risk-list">
+        <div class="chart-container doughnut-container">
+            <canvas id="riskDistributionChart"></canvas>
+        </div>
 
-            <!-- Niveau de risque élevé -->
-            <div class="risk-item">
+    </div>
 
-                <div class="risk-info">
-                    <span class="risk-dot high"></span>
-                    <span>High Risk</span>
-                    <strong>{{ $riskPercentages['high'] }}%</strong>
-                </div>
 
-                <div class="progress-bar">
-                    <div class="progress high-progress"
-                         style="width: {{ $riskPercentages['high'] }}%;">
-                    </div>
-                </div>
+    <!-- Graphique 3 : Répartition des statuts -->
 
+    <div class="dashboard-panel">
+
+        <div class="panel-header">
+            <div>
+                <h3>Reports Status</h3>
+                <p>Overview of report validation</p>
             </div>
+        </div>
 
-
-            <!-- Niveau de risque moyen -->
-            <div class="risk-item">
-
-                <div class="risk-info">
-                    <span class="risk-dot medium"></span>
-                    <span>Medium Risk</span>
-                    <strong>{{ $riskPercentages['medium'] }}%</strong>
-                </div>
-
-                <div class="progress-bar">
-                    <div class="progress medium-progress"
-                         style="width: {{ $riskPercentages['medium'] }}%;">
-                    </div>
-                </div>
-
-            </div>
-
-
-            <!-- Niveau de risque faible -->
-            <div class="risk-item">
-
-                <div class="risk-info">
-                    <span class="risk-dot low"></span>
-                    <span>Low Risk</span>
-                    <strong>{{ $riskPercentages['low'] }}%</strong>
-                </div>
-
-                <div class="progress-bar">
-                    <div class="progress low-progress"
-                         style="width: {{ $riskPercentages['low'] }}%;">
-                    </div>
-                </div>
-
-            </div>
-
+        <div class="chart-container doughnut-container">
+            <canvas id="statusDistributionChart"></canvas>
         </div>
 
     </div>
@@ -249,7 +340,6 @@
             <p>Latest submitted scam reports</p>
         </div>
 
-        <!-- Redirection vers la liste des signalements -->
         <a href="{{ route('admin.reports.index') }}" class="view-all">
             View All
             <i class="fas fa-arrow-right"></i>
@@ -262,7 +352,6 @@
 
         <table class="reports-table">
 
-            <!-- Colonnes du tableau -->
             <thead>
                 <tr>
                     <th>Report ID</th>
@@ -273,30 +362,24 @@
                 </tr>
             </thead>
 
-
-            <!-- Afficher les cinq derniers signalements réels -->
             <tbody>
 
                 @forelse($recentReports as $report)
 
                     <tr>
 
-                        <!-- Identifiant du signalement -->
                         <td>
                             #SA{{ str_pad($report->id, 3, '0', STR_PAD_LEFT) }}
                         </td>
 
-                        <!-- Catégorie -->
                         <td>
                             {{ $report->category?->name ?? 'Non classée' }}
                         </td>
 
-                        <!-- Description -->
                         <td>
                             {{ \Illuminate\Support\Str::limit($report->title, 35) }}
                         </td>
 
-                        <!-- Niveau de risque -->
                         <td>
 
                             @if($report->risk_level === 'high')
@@ -321,7 +404,6 @@
 
                         </td>
 
-                        <!-- Statut du signalement -->
                         <td>
 
                             @if($report->status === 'pending')
@@ -356,10 +438,9 @@
 
                 @empty
 
-                    <!-- Message affiché si aucun signalement n'existe -->
                     <tr>
-                        <td colspan="5" style="text-align: center; padding: 25px;">
-                            No reports available yet.
+                        <td colspan="5" class="empty-message">
+                            No reports available in this period.
                         </td>
                     </tr>
 
@@ -376,14 +457,15 @@
 @endsection
 
 
-{{-- Ajouter les styles CSS spécifiques au Dashboard --}}
+{{-- ==========================================
+     5. STYLES CSS DU DASHBOARD
+========================================== --}}
+
 @push('styles')
 
 <style>
 
-/* ==========================================
-   5. SECTION DE BIENVENUE
-========================================== */
+/* SECTION DE BIENVENUE */
 
 .welcome-section {
     display: flex;
@@ -413,9 +495,7 @@
 }
 
 
-/* ==========================================
-   6. CARTES DES STATISTIQUES
-========================================== */
+/* CARTES DES STATISTIQUES */
 
 .stats-grid {
     display: grid;
@@ -495,13 +575,100 @@
 }
 
 
-/* ==========================================
-   7. PANNEAUX ANALYTICS
-========================================== */
+/* COMPARAISON AVEC LA PÉRIODE PRÉCÉDENTE */
+
+.comparison-section {
+    margin-bottom: 25px;
+}
+
+.comparison-panel {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+}
+
+.comparison-icon {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: rgba(34, 211, 238, 0.12);
+    color: var(--cyan);
+    font-size: 20px;
+}
+
+.comparison-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.comparison-heading h3 {
+    font-size: 16px;
+    margin-bottom: 6px;
+}
+
+.comparison-heading p {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.comparison-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 15px;
+    margin-top: 22px;
+}
+
+.comparison-item {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.comparison-item span {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.comparison-item strong {
+    color: #FFFFFF;
+    font-size: 22px;
+}
+
+.comparison-change.increase {
+    color: #F87171;
+}
+
+.comparison-change.decrease {
+    color: #4ADE80;
+}
+
+.comparison-change.stable {
+    color: var(--cyan);
+}
+
+.comparison-message {
+    margin-top: 20px;
+    padding-top: 15px;
+    border-top: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.comparison-message i {
+    color: var(--cyan);
+    margin-right: 6px;
+}
+
+
+/* PANNEAUX ANALYTICS */
 
 .analytics-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
     margin-bottom: 25px;
 }
@@ -512,6 +679,10 @@
     border-radius: 16px;
     padding: 24px;
     min-width: 0;
+}
+
+.monthly-panel {
+    grid-column: 1 / -1;
 }
 
 .panel-header {
@@ -532,138 +703,110 @@
     font-size: 12px;
 }
 
-.period-label {
+
+/* FILTRE TEMPOREL */
+
+.period-filter select {
+    background: var(--bg-main);
     color: var(--cyan);
-    font-size: 11px;
-    background: rgba(34, 211, 238, 0.08);
-    padding: 8px 10px;
+    border: 1px solid var(--border-color);
     border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 12px;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.3s ease;
+}
+
+.period-filter select:hover,
+.period-filter select:focus {
+    border-color: var(--primary);
+}
+
+.period-filter select option {
+    background: var(--bg-card);
+    color: var(--text-main);
 }
 
 
-/* ==========================================
-   8. GRAPHIQUE DYNAMIQUE DES SIGNALEMENTS
-========================================== */
+/* FILTRE ET EXPORT PDF / EXCEL */
+
+.dashboard-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+/* Bouton Export PDF */
+
+.export-pdf-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border-radius: 8px;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    color: #F87171;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.3s ease;
+    white-space: nowrap;
+}
+
+.export-pdf-btn:hover {
+    background: #DC2626;
+    border-color: #DC2626;
+    color: #FFFFFF;
+    transform: translateY(-2px);
+}
+
+/* Bouton Export Excel */
+
+.export-excel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border-radius: 8px;
+    background: rgba(34, 197, 94, 0.12);
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    color: #22C55E;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.3s ease;
+    white-space: nowrap;
+}
+
+.export-excel-btn:hover {
+    background: #16A34A;
+    border-color: #16A34A;
+    color: #FFFFFF;
+    transform: translateY(-2px);
+}
+
+
+/* GRAPHIQUES CHART.JS */
 
 .chart-container {
-    height: 210px;
-    padding-top: 15px;
-}
-
-.chart-bars {
-    height: 100%;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-around;
-    gap: 15px;
-    border-bottom: 1px solid var(--border-color);
-}
-
-.bar-item {
-    flex: 1;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 10px;
-}
-
-.bar-count {
-    font-size: 10px;
-    color: var(--text-muted);
-}
-
-.bar {
-    width: 75%;
-    max-width: 38px;
-    min-height: 0;
-    background: linear-gradient(180deg, var(--cyan), var(--primary));
-    border-radius: 7px 7px 0 0;
-    transition: opacity 0.3s ease;
-}
-
-.bar:hover {
-    opacity: 0.7;
-}
-
-.bar-item span {
-    color: var(--text-muted);
-    font-size: 11px;
-}
-
-
-/* ==========================================
-   9. RÉPARTITION DES NIVEAUX DE RISQUE
-========================================== */
-
-.risk-list {
-    display: flex;
-    flex-direction: column;
-    gap: 25px;
-    padding-top: 15px;
-}
-
-.risk-info {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-    font-size: 12px;
-}
-
-.risk-info strong {
-    margin-left: auto;
-    color: white;
-}
-
-.risk-dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-}
-
-.risk-dot.high {
-    background: #F43F5E;
-}
-
-.risk-dot.medium {
-    background: #F59E0B;
-}
-
-.risk-dot.low {
-    background: #22D3EE;
-}
-
-.progress-bar {
+    position: relative;
     width: 100%;
-    height: 7px;
-    background: rgba(148, 163, 184, 0.12);
-    border-radius: 20px;
-    overflow: hidden;
+    height: 280px;
 }
 
-.progress {
-    height: 100%;
-    border-radius: 20px;
-}
-
-.high-progress {
-    background: #F43F5E;
-}
-
-.medium-progress {
-    background: #F59E0B;
-}
-
-.low-progress {
-    background: var(--cyan);
+.doughnut-container {
+    height: 260px;
+    max-width: 420px;
+    margin: 0 auto;
 }
 
 
-/* ==========================================
-   10. TABLEAU DES SIGNALEMENTS RÉCENTS
-========================================== */
+/* TABLEAU DES SIGNALEMENTS RÉCENTS */
 
 .recent-panel {
     margin-bottom: 25px;
@@ -711,10 +854,13 @@
     background: rgba(139, 92, 246, 0.07);
 }
 
+.empty-message {
+    text-align: center;
+    padding: 25px !important;
+}
 
-/* ==========================================
-   11. BADGES DES RISQUES ET STATUTS
-========================================== */
+
+/* BADGES DES RISQUES ET STATUTS */
 
 .risk-badge,
 .status-badge {
@@ -750,16 +896,13 @@
     background: rgba(74, 222, 128, 0.12);
 }
 
-/* Personnaliser le statut rejeté */
 .rejected-badge {
     color: #FB7185;
     background: rgba(244, 63, 94, 0.12);
 }
 
 
-/* ==========================================
-   12. RESPONSIVE DESIGN
-========================================== */
+/* RESPONSIVE DESIGN */
 
 @media (max-width: 1100px) {
 
@@ -769,6 +912,10 @@
 
     .analytics-grid {
         grid-template-columns: 1fr;
+    }
+
+    .monthly-panel {
+        grid-column: auto;
     }
 
 }
@@ -797,8 +944,313 @@
         flex-wrap: wrap;
     }
 
+    .dashboard-actions {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .dashboard-actions .period-filter {
+        width: 100%;
+    }
+
+    .dashboard-actions .period-filter select {
+        width: 100%;
+    }
+
+    .export-pdf-btn,
+    .export-excel-btn {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .chart-container {
+        height: 240px;
+    }
+
+    .comparison-panel {
+        flex-direction: column;
+    }
+
+    .comparison-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        row-gap: 22px;
+    }
+
 }
 
 </style>
+
+@endpush
+
+
+{{-- ==========================================
+     6. SCRIPTS CHART.JS
+========================================== --}}
+
+@push('scripts')
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', function () {
+
+    // Vérifier le chargement de Chart.js.
+    if (typeof Chart === 'undefined') {
+        console.error('Chart.js n\'a pas pu être chargé.');
+        return;
+    }
+
+    // Récupérer les données depuis Laravel.
+    const monthlyLabels = @json(array_column($monthlyReports, 'label'));
+    const monthlyData = @json(array_column($monthlyReports, 'count'));
+
+    const riskData = @json([
+        $riskDistribution['high'],
+        $riskDistribution['medium'],
+        $riskDistribution['low']
+    ]);
+
+    const statusData = @json([
+        $statusDistribution['pending'],
+        $statusDistribution['approved'],
+        $statusDistribution['rejected']
+    ]);
+
+
+    // ======================================
+    // 1. MONTHLY REPORTS - LINE CHART
+    // ======================================
+
+    const monthlyCanvas = document.getElementById('monthlyReportsChart');
+
+    if (monthlyCanvas) {
+
+        new Chart(monthlyCanvas, {
+
+            type: 'line',
+
+            data: {
+
+                labels: monthlyLabels,
+
+                datasets: [{
+
+                    label: 'Number of Reports',
+
+                    data: monthlyData,
+
+                    borderColor: '#22D3EE',
+                    backgroundColor: 'rgba(34, 211, 238, 0.12)',
+
+                    borderWidth: 3,
+
+                    pointBackgroundColor: '#8B5CF6',
+                    pointBorderColor: '#FFFFFF',
+
+                    pointRadius: 5,
+                    pointHoverRadius: 7,
+
+                    fill: true,
+                    tension: 0.4
+
+                }]
+
+            },
+
+            options: {
+
+                responsive: true,
+                maintainAspectRatio: false,
+
+                plugins: {
+
+                    legend: {
+                        display: false
+                    }
+
+                },
+
+                scales: {
+
+                    x: {
+
+                        ticks: {
+                            color: '#94A3B8'
+                        },
+
+                        grid: {
+                            display: false
+                        }
+
+                    },
+
+                    y: {
+
+                        beginAtZero: true,
+
+                        ticks: {
+                            color: '#94A3B8',
+                            precision: 0
+                        },
+
+                        grid: {
+                            color: 'rgba(148, 163, 184, 0.10)'
+                        }
+
+                    }
+
+                }
+
+            }
+
+        });
+
+    }
+
+
+    // ======================================
+    // 2. RISK DISTRIBUTION - DOUGHNUT
+    // ======================================
+
+    const riskCanvas = document.getElementById('riskDistributionChart');
+
+    if (riskCanvas) {
+
+        new Chart(riskCanvas, {
+
+            type: 'doughnut',
+
+            data: {
+
+                labels: [
+                    'High Risk',
+                    'Medium Risk',
+                    'Low Risk'
+                ],
+
+                datasets: [{
+
+                    data: riskData,
+
+                    backgroundColor: [
+                        '#F43F5E',
+                        '#F59E0B',
+                        '#22D3EE'
+                    ],
+
+                    borderColor: '#111E40',
+                    borderWidth: 4,
+
+                    hoverOffset: 10
+
+                }]
+
+            },
+
+            options: {
+
+                responsive: true,
+                maintainAspectRatio: false,
+
+                cutout: '65%',
+
+                plugins: {
+
+                    legend: {
+
+                        position: 'bottom',
+
+                        labels: {
+
+                            color: '#CBD5E1',
+                            padding: 18,
+                            usePointStyle: true
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        });
+
+    }
+
+
+    // ======================================
+    // 3. STATUS DISTRIBUTION - PIE
+    // ======================================
+
+    const statusCanvas = document.getElementById('statusDistributionChart');
+
+    if (statusCanvas) {
+
+        new Chart(statusCanvas, {
+
+            type: 'pie',
+
+            data: {
+
+                labels: [
+                    'Pending',
+                    'Approved',
+                    'Rejected'
+                ],
+
+                datasets: [{
+
+                    data: statusData,
+
+                    backgroundColor: [
+                        '#F59E0B',
+                        '#4ADE80',
+                        '#F43F5E'
+                    ],
+
+                    borderColor: '#111E40',
+                    borderWidth: 4,
+
+                    hoverOffset: 10
+
+                }]
+
+            },
+
+            options: {
+
+                responsive: true,
+                maintainAspectRatio: false,
+
+                plugins: {
+
+                    legend: {
+
+                        position: 'bottom',
+
+                        labels: {
+
+                            color: '#CBD5E1',
+                            padding: 18,
+                            usePointStyle: true
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        });
+
+    }
+
+});
+
+</script>
 
 @endpush

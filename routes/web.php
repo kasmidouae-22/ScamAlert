@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,14 @@ Route::get('/', function () {
 // Route pour afficher le tableau de bord administrateur.
 Route::get('/admin/dashboard', [DashboardController::class, 'index'])
     ->name('admin.dashboard');
+
+// Route pour exporter les statistiques en PDF.
+Route::get('/admin/dashboard/export-pdf', [DashboardController::class, 'exportPdf'])
+    ->name('admin.dashboard.export-pdf');
+
+// Route pour exporter les statistiques en Excel.
+Route::get('/admin/dashboard/export-excel', [DashboardController::class, 'exportExcel'])
+    ->name('admin.dashboard.export-excel');
 
 // Routes pour la gestion des conseils de sécurité.
 Route::resource('admin/tips', TipController::class)

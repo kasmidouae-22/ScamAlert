@@ -6,41 +6,140 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Report;
 use App\Models\Tip;
+use App\Exports\DashboardExport;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Maatwebsite\Excel\Facades\Excel;
 
 class DashboardController extends Controller
 {
     /**
-     * Afficher le tableau de bord avec les statistiques réelles.
+     * Déterminer la date de début selon la période.
      */
-    public function index(): View
+    private function getStartDate(string $period)
     {
-        // Calculer le nombre total d'utilisateurs.
+        $now = now();
+
+        return match ($period) {
+            '7days' => $now->copy()->subDays(6)->startOfDay(),
+            '30days' => $now->copy()->subDays(29)->startOfDay(),
+            '3months' => $now->copy()->subMonths(2)->startOfMonth(),
+            '12months' => $now->copy()->subMonths(11)->startOfMonth(),
+            default => $now->copy()->subMonths(5)->startOfMonth(),
+        };
+    }
+
+    /**
+     * Calculer la période précédente.
+     */
+    private function getPreviousStartDate(string $period)
+    {
+        $startDate = $this->getStartDate($period);
+
+        return match ($period) {
+            '7days' => $startDate->copy()->subDays(7),
+            '30days' => $startDate->copy()->subDays(30),
+            '3months' => $startDate->copy()->subMonths(3),
+            '12months' => $startDate->copy()->subMonths(12),
+            default => $startDate->copy()->subMonths(6),
+        };
+    }
+
+    /**
+     * Calculer les statistiques de comparaison.
+     */
+    private function getComparisonData($currentTotal, $previousTotal): array
+    {
+        $difference = $currentTotal - $previousTotal;
+
+        if ($previousTotal > 0) {
+            $percentage = round(
+                ($difference / $previousTotal) * 100,
+                1
+            );
+        } else {
+            $percentage = $currentTotal > 0 ? 100 : 0;
+        }
+
+        return [
+            'previousTotal' => $previousTotal,
+            'difference' => $difference,
+            'percentage' => $percentage,
+            'direction' => $difference > 0
+                ? 'increase'
+                : ($difference < 0 ? 'decrease' : 'stable'),
+        ];
+    }
+
+    /**
+     * Construire la requête des signalements selon la période.
+     */
+    private function getReportsQuery(string $period)
+    {
+        $startDate = $this->getStartDate($period);
+
+        return Report::whereBetween('created_at', [
+            $startDate,
+            now()
+        ]);
+    }
+
+    /**
+     * Afficher le tableau de bord.
+     */
+    public function index(Request $request): View
+    {
+        $allowedPeriods = [
+            '7days',
+            '30days',
+            '3months',
+            '6months',
+            '12months'
+        ];
+
+        $period = in_array($request->get('period'), $allowedPeriods)
+            ? $request->get('period')
+            : '6months';
+
+        $now = now();
+
+        $startDate = $this->getStartDate($period);
+        $previousStartDate = $this->getPreviousStartDate($period);
+
+        $reportsQuery = $this->getReportsQuery($period);
+
+        $totalReports = (clone $reportsQuery)->count();
+
+        $previousTotalReports = Report::whereBetween('created_at', [
+            $previousStartDate,
+            $startDate->copy()->subSecond()
+        ])->count();
+
+        $comparison = $this->getComparisonData(
+            $totalReports,
+            $previousTotalReports
+        );
+
         $totalUsers = User::count();
-
-        // Calculer le nombre total de signalements.
-        $totalReports = Report::count();
-
-        // Calculer les signalements en attente.
-        $pendingReports = Report::where('status', 'pending')->count();
-
-        // Calculer le nombre total de conseils.
         $totalTips = Tip::count();
 
-        // Récupérer les cinq derniers signalements.
-        $recentReports = Report::with(['user', 'category'])
+        $pendingReports = (clone $reportsQuery)
+            ->where('status', 'pending')
+            ->count();
+
+        $recentReports = (clone $reportsQuery)
+            ->with(['user', 'category'])
             ->latest()
             ->take(5)
             ->get();
 
-        // Calculer la répartition des niveaux de risque.
         $riskDistribution = [
-            'high' => Report::where('risk_level', 'high')->count(),
-            'medium' => Report::where('risk_level', 'medium')->count(),
-            'low' => Report::where('risk_level', 'low')->count(),
+            'high' => (clone $reportsQuery)->where('risk_level', 'high')->count(),
+            'medium' => (clone $reportsQuery)->where('risk_level', 'medium')->count(),
+            'low' => (clone $reportsQuery)->where('risk_level', 'low')->count(),
         ];
 
-        // Calculer le pourcentage de chaque niveau de risque.
         $riskPercentages = [];
 
         foreach ($riskDistribution as $level => $count) {
@@ -49,33 +148,56 @@ class DashboardController extends Controller
                 : 0;
         }
 
-        // Récupérer le nombre de signalements des sept derniers mois.
+        $statusDistribution = [
+            'pending' => (clone $reportsQuery)->where('status', 'pending')->count(),
+            'approved' => (clone $reportsQuery)->where('status', 'approved')->count(),
+            'rejected' => (clone $reportsQuery)->where('status', 'rejected')->count(),
+        ];
+
         $monthlyReports = [];
 
-        for ($i = 6; $i >= 0; $i--) {
+        if (in_array($period, ['7days', '30days'])) {
+            $numberOfDays = $period === '7days' ? 7 : 30;
 
-            // Déterminer le mois concerné.
-            $month = now()->startOfMonth()->subMonths($i);
+            for ($i = $numberOfDays - 1; $i >= 0; $i--) {
+                $day = $now->copy()->subDays($i);
 
-            // Compter les signalements créés pendant ce mois.
-            $count = Report::whereYear('created_at', $month->year)
-                ->whereMonth('created_at', $month->month)
-                ->count();
+                $count = (clone $reportsQuery)
+                    ->whereDate('created_at', $day->toDateString())
+                    ->count();
 
-            // Ajouter les informations du mois au tableau.
-            $monthlyReports[] = [
-                'label' => $month->format('M'),
-                'count' => $count,
-            ];
+                $monthlyReports[] = [
+                    'label' => $day->format('d/m'),
+                    'count' => $count,
+                ];
+            }
+        } else {
+            $numberOfMonths = match ($period) {
+                '3months' => 3,
+                '12months' => 12,
+                default => 6,
+            };
+
+            for ($i = $numberOfMonths - 1; $i >= 0; $i--) {
+                $month = $now->copy()->startOfMonth()->subMonths($i);
+
+                $count = (clone $reportsQuery)
+                    ->whereYear('created_at', $month->year)
+                    ->whereMonth('created_at', $month->month)
+                    ->count();
+
+                $monthlyReports[] = [
+                    'label' => $month->format('M Y'),
+                    'count' => $count,
+                ];
+            }
         }
 
-        // Déterminer le nombre maximum pour calculer la hauteur des barres.
         $maxMonthlyReports = max(
             1,
             max(array_column($monthlyReports, 'count'))
         );
 
-        // Calculer la hauteur de chaque barre en pourcentage.
         foreach ($monthlyReports as &$month) {
             $month['height'] = $month['count'] > 0
                 ? max(8, round(($month['count'] / $maxMonthlyReports) * 100))
@@ -92,7 +214,150 @@ class DashboardController extends Controller
             'recentReports',
             'riskDistribution',
             'riskPercentages',
-            'monthlyReports'
+            'statusDistribution',
+            'monthlyReports',
+            'period',
+            'comparison'
         ));
+    }
+
+    /**
+     * Exporter les statistiques du dashboard en PDF.
+     */
+    public function exportPdf(Request $request)
+    {
+        $allowedPeriods = [
+            '7days',
+            '30days',
+            '3months',
+            '6months',
+            '12months'
+        ];
+
+        $period = in_array($request->get('period'), $allowedPeriods)
+            ? $request->get('period')
+            : '6months';
+
+        $startDate = $this->getStartDate($period);
+        $previousStartDate = $this->getPreviousStartDate($period);
+        $now = now();
+
+        $reportsQuery = $this->getReportsQuery($period);
+
+        $totalReports = (clone $reportsQuery)->count();
+
+        $previousTotalReports = Report::whereBetween('created_at', [
+            $previousStartDate,
+            $startDate->copy()->subSecond()
+        ])->count();
+
+        $comparison = $this->getComparisonData(
+            $totalReports,
+            $previousTotalReports
+        );
+
+        $pendingReports = (clone $reportsQuery)
+            ->where('status', 'pending')
+            ->count();
+
+        $totalUsers = User::count();
+        $totalTips = Tip::count();
+
+        $riskDistribution = [
+            'high' => (clone $reportsQuery)->where('risk_level', 'high')->count(),
+            'medium' => (clone $reportsQuery)->where('risk_level', 'medium')->count(),
+            'low' => (clone $reportsQuery)->where('risk_level', 'low')->count(),
+        ];
+
+        $statusDistribution = [
+            'pending' => (clone $reportsQuery)->where('status', 'pending')->count(),
+            'approved' => (clone $reportsQuery)->where('status', 'approved')->count(),
+            'rejected' => (clone $reportsQuery)->where('status', 'rejected')->count(),
+        ];
+
+        $monthlyReports = [];
+
+        if (in_array($period, ['7days', '30days'])) {
+            $numberOfDays = $period === '7days' ? 7 : 30;
+
+            for ($i = $numberOfDays - 1; $i >= 0; $i--) {
+                $day = $now->copy()->subDays($i);
+
+                $monthlyReports[] = [
+                    'label' => $day->format('d/m'),
+                    'count' => (clone $reportsQuery)
+                        ->whereDate('created_at', $day->toDateString())
+                        ->count(),
+                ];
+            }
+        } else {
+            $numberOfMonths = match ($period) {
+                '3months' => 3,
+                '12months' => 12,
+                default => 6,
+            };
+
+            for ($i = $numberOfMonths - 1; $i >= 0; $i--) {
+                $month = $now->copy()->startOfMonth()->subMonths($i);
+
+                $monthlyReports[] = [
+                    'label' => $month->format('M Y'),
+                    'count' => (clone $reportsQuery)
+                        ->whereYear('created_at', $month->year)
+                        ->whereMonth('created_at', $month->month)
+                        ->count(),
+                ];
+            }
+        }
+
+        $periodLabels = [
+            '7days' => 'Derniers 7 jours',
+            '30days' => 'Derniers 30 jours',
+            '3months' => 'Derniers 3 mois',
+            '6months' => 'Derniers 6 mois',
+            '12months' => 'Derniers 12 mois',
+        ];
+
+        $pdf = Pdf::loadView('admin.pdf.statistics', compact(
+            'period',
+            'periodLabels',
+            'startDate',
+            'now',
+            'totalUsers',
+            'totalReports',
+            'pendingReports',
+            'totalTips',
+            'riskDistribution',
+            'statusDistribution',
+            'monthlyReports',
+            'comparison'
+        ));
+
+        $pdf->setPaper('a4', 'portrait');
+
+        return $pdf->download('ScamAlert-Statistiques.pdf');
+    }
+
+    /**
+     * Exporter les statistiques du dashboard en Excel.
+     */
+    public function exportExcel(Request $request)
+    {
+        $allowedPeriods = [
+            '7days',
+            '30days',
+            '3months',
+            '6months',
+            '12months'
+        ];
+
+        $period = in_array($request->get('period'), $allowedPeriods)
+            ? $request->get('period')
+            : '6months';
+
+        return Excel::download(
+            new DashboardExport($period),
+            'ScamAlert-Statistiques.xlsx'
+        );
     }
 }
