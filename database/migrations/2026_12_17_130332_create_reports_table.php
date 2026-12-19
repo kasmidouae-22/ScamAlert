@@ -36,9 +36,6 @@ public function up(): void
         $table->string('suspicious_phone')->nullable();
         $table->string('suspicious_email')->nullable();
 
-        // Chemin de la capture d'écran.
-        $table->string('screenshot')->nullable();
-
         // Score de risque calculé par le système.
         $table->unsignedTinyInteger('risk_score')->default(0);
 
