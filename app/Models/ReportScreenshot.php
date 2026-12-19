@@ -9,7 +9,8 @@ class ReportScreenshot extends Model
 {
     protected $fillable = [
         'report_id',
-        'image_path', ];
+        'image_path',
+    ];
 
     // Relation : une capture d'écran appartient à un signalement.
     public function report(): BelongsTo
