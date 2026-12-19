@@ -17,10 +17,6 @@ class Report extends Model
         'suspicious_url',
         'suspicious_phone',
         'suspicious_email',
-        'screenshot',
-        'risk_score',
-        'risk_level',
-        'status',
     ];
 
     // Relation : un signalement appartient à un utilisateur.
@@ -39,5 +35,10 @@ class Report extends Model
     public function indicators(): HasMany
     {
         return $this->hasMany(ReportIndicator::class);
+    }
+    // Relation : un signalement peut avoir plusieurs captures d'écran.
+    public function screenshots(): HasMany
+    {
+        return $this->hasMany(ReportScreenshot::class);
     }
 }

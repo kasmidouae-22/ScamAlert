@@ -8,10 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Category extends Model
 {
     // Définition des champs autorisés pour la création d'une catégorie.
-    protected $fillable = [
-        'name',
-        'description',
-    ];
+    protected $fillable = ['name','description',];
 
     // Relation : une catégorie peut contenir plusieurs signalements.
     public function reports(): HasMany
