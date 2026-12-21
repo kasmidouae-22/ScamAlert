@@ -3,14 +3,13 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\DB;
-// Importation du modèle Report.
 use App\Models\Report;
-// Importation de la classe View pour le retour de la vue.
 use Illuminate\View\View;
-// Importation du modèle Category.
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use App\Services\RiskAnalyzer;
+use Illuminate\Support\Facades\Storage;
 
 class ReportController extends Controller
 {
@@ -28,15 +27,16 @@ class ReportController extends Controller
     {
         // Récupération des catégories triées par nom.
         $categories = Category::orderBy('name')->get();
-        
+
         // Retourner le formulaire avec la liste des catégories.
         return view('reports.create', compact('categories'));
     }
 
     // Enregistrer un nouveau signalement
-    public function store(Request $request): RedirectResponse
+
+    public function store(Request $request, RiskAnalyzer $riskAnalyzer): RedirectResponse
     {
-        // Vérification des données envoyées par le formulaire.
+        // Validation des données.
         $validated = $request->validate([
             'category_id' => 'required|exists:categories,id',
             'title' => 'required|string|max:255',
@@ -48,8 +48,15 @@ class ReportController extends Controller
             'screenshots.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
-        // Enregistrement du signalement et de ses captures.
-        DB::transaction(function () use ($validated, $request) {
+        DB::transaction(function () use ($validated, $request, $riskAnalyzer) {
+
+            // Analyse du risque.
+            $analysis = $riskAnalyzer->analyze(
+                $validated['description'],
+                $validated['suspicious_url'] ?? null,
+                $validated['suspicious_phone'] ?? null,
+                $validated['suspicious_email'] ?? null
+            );
 
             // Création du signalement.
             $report = Report::create([
@@ -62,16 +69,23 @@ class ReportController extends Controller
                 'suspicious_email' => $validated['suspicious_email'] ?? null,
             ]);
 
-            // Vérification de la présence des captures.
+            // Enregistrement du score et du niveau de risque.
+            $report->risk_score = $analysis['risk_score'];
+            $report->risk_level = $analysis['risk_level'];
+            $report->save();
+
+            // Enregistrement des indicateurs.
+            foreach ($analysis['indicators'] as $indicator) {
+                $report->indicators()->create($indicator);
+            }
+
+            // Upload des captures d'écran.
             if ($request->hasFile('screenshots')) {
 
-                // Parcourir toutes les captures envoyées.
                 foreach ($request->file('screenshots') as $image) {
 
-                    // Stocker l'image.
                     $path = $image->store('reports', 'public');
 
-                    // Enregistrer le chemin dans la base de données.
                     $report->screenshots()->create([
                         'image_path' => $path,
                     ]);
@@ -79,9 +93,147 @@ class ReportController extends Controller
             }
         });
 
-        // Redirection après l'enregistrement.
         return redirect()
             ->route('reports.index')
             ->with('success', 'Signalement créé avec succès.');
     }
+
+    // Afficher les détails d'un signalement.
+    public function show(Report $report): View
+    {
+        abort_unless($report->user_id === auth()->id(), 403);
+
+        $report->load(['category', 'screenshots', 'indicators']);
+
+        return view('reports.show', compact('report'));
+    }
+
+    // Afficher le formulaire de modification.
+    public function edit(Report $report): View
+    {
+        abort_unless($report->user_id === auth()->id(), 403);
+
+        $categories = Category::orderBy('name')->get();
+
+        return view('reports.edit', compact('report', 'categories'));
+    }
+
+    // Modifier un signalement.
+
+    public function update(
+        Request $request,
+        Report $report,
+        RiskAnalyzer $riskAnalyzer
+    ): RedirectResponse {
+
+        abort_unless($report->user_id === auth()->id(), 403);
+
+        // Validation
+        $validated = $request->validate([
+            'category_id' => 'required|exists:categories,id',
+            'title' => 'required|string|max:255',
+            'description' => 'required|string',
+            'suspicious_url' => 'nullable|url|max:255',
+            'suspicious_phone' => 'nullable|string|max:30',
+            'suspicious_email' => 'nullable|email|max:255',
+            'screenshots' => 'nullable|array|max:5',
+            'screenshots.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
+        ]);
+
+        DB::transaction(function () use ($validated, $request, $report, $riskAnalyzer) {
+
+            // Recalculate risk
+            $analysis = $riskAnalyzer->analyze(
+                $validated['description'],
+                $validated['suspicious_url'] ?? null,
+                $validated['suspicious_phone'] ?? null,
+                $validated['suspicious_email'] ?? null
+            );
+
+            // Update report
+            $report->update([
+                'category_id' => $validated['category_id'],
+                'title' => $validated['title'],
+                'description' => $validated['description'],
+                'suspicious_url' => $validated['suspicious_url'] ?? null,
+                'suspicious_phone' => $validated['suspicious_phone'] ?? null,
+                'suspicious_email' => $validated['suspicious_email'] ?? null,
+                'risk_score' => $analysis['risk_score'],
+                'risk_level' => strtolower($analysis['risk_level']),
+            ]);
+
+            // Delete old indicators
+            $report->indicators()->delete();
+
+            // Insert updated indicators
+            foreach ($analysis['indicators'] as $indicator) {
+                $report->indicators()->create($indicator);
+            }
+
+            // Upload new screenshots
+            if ($request->hasFile('screenshots')) {
+                foreach ($request->file('screenshots') as $image) {
+
+                    $path = $image->store('reports', 'public');
+
+                    $report->screenshots()->create([
+                        'image_path' => $path,
+                    ]);
+                }
+            }
+        });
+
+        return redirect()
+            ->route('reports.show', $report)
+            ->with('success', 'Signalement modifié avec succès.');
+    }
+
+    public function deleteScreenshot(
+        Report $report,
+        $screenshotId
+    ): RedirectResponse {
+
+        // Verify report ownership
+        abort_unless($report->user_id === auth()->id(), 403);
+
+        // Find screenshot belonging to this report
+        $screenshot = $report->screenshots()
+            ->findOrFail($screenshotId);
+
+        DB::transaction(function () use ($screenshot) {
+
+            Storage::disk('public')->delete(
+                $screenshot->image_path
+            );
+
+            $screenshot->delete();
+        });
+
+        return redirect()
+            ->route('reports.edit', $report)
+            ->with('success', 'Capture supprimée avec succès.');
+    }
+
+    // Supprimer un signalement.
+    public function destroy(Report $report): RedirectResponse
+    {
+        abort_unless($report->user_id === auth()->id(), 403);
+
+        DB::transaction(function () use ($report) {
+
+            foreach ($report->screenshots as $screenshot) {
+                Storage::disk('public')->delete($screenshot->image_path);
+                $screenshot->delete();
+            }
+
+            $report->indicators()->delete();
+
+            $report->delete();
+        });
+
+        return redirect()
+            ->route('reports.index')
+            ->with('success', 'Signalement supprimé avec succès.');
+    }
+
 }
