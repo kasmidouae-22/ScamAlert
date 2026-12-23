@@ -274,6 +274,26 @@
             color: #86EFAC;
         }
 
+        /* Option se souvenir de moi */
+
+        .remember-wrapper {
+            margin: 0 0 16px;
+        }
+
+        .remember-wrapper label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #94A3B8;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .remember-wrapper input {
+            accent-color: #22D3EE;
+            cursor: pointer;
+        }
+
         .submit-btn {
             width: 100%;
             height: 46px;
@@ -333,9 +353,7 @@
         }
 
         @keyframes floating {
-
-            0%,
-            100% {
+            0%, 100% {
                 transform: translateY(0);
             }
 
@@ -494,6 +512,13 @@
                     Connectez-vous pour accéder à votre espace ScamAlert.
                 </p>
 
+                @if (session('error'))
+                    <div class="alert-error" role="alert">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        {{ session('error') }}
+                    </div>
+                @endif
+
                 @if (session('success'))
                     <div class="alert-success">
                         <i class="fa-solid fa-circle-check"></i>
@@ -504,12 +529,15 @@
                 @if ($errors->any())
                     <div class="alert-error" role="alert">
                         @foreach ($errors->all() as $error)
-                            <p><i class="fa-solid fa-circle-exclamation"></i> {{ $error }}</p>
+                            <p>
+                                <i class="fa-solid fa-circle-exclamation"></i>
+                                {{ $error }}
+                            </p>
                         @endforeach
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('login') }}">
+                <form method="POST" action="{{ route('login.submit') }}">
                     @csrf
 
                     <div class="form-group">
@@ -517,9 +545,19 @@
 
                         <div class="input-wrapper">
                             <i class="fa-solid fa-envelope"></i>
-                            <input type="email" id="email" name="email" value="{{ old('email') }}" maxlength="255"
-                                autocomplete="email" placeholder="exemple@email.com"
-                                class="@error('email') is-invalid @enderror" required autofocus>
+
+                            <input
+                                type="email"
+                                id="email"
+                                name="email"
+                                value="{{ old('email') }}"
+                                maxlength="255"
+                                autocomplete="email"
+                                placeholder="exemple@email.com"
+                                class="@error('email') is-invalid @enderror"
+                                required
+                                autofocus
+                            >
                         </div>
 
                         @error('email')
@@ -532,13 +570,33 @@
 
                         <div class="input-wrapper">
                             <i class="fa-solid fa-lock"></i>
-                            <input type="password" id="password" name="password" autocomplete="current-password"
-                                placeholder="Entrez votre mot de passe" required>
+
+                            <input
+                                type="password"
+                                id="password"
+                                name="password"
+                                autocomplete="current-password"
+                                placeholder="Entrez votre mot de passe"
+                                required
+                            >
                         </div>
 
                         @error('password')
                             <span class="error">{{ $message }}</span>
                         @enderror
+                    </div>
+
+                    <div class="remember-wrapper">
+                        <label for="remember">
+                            <input
+                                type="checkbox"
+                                id="remember"
+                                name="remember"
+                                value="1"
+                                {{ old('remember') ? 'checked' : '' }}
+                            >
+                            Se souvenir de moi
+                        </label>
                     </div>
 
                     <button type="submit" class="submit-btn">
