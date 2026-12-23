@@ -13,30 +13,38 @@ use Illuminate\Support\Facades\Storage;
 
 class ReportController extends Controller
 {
-    // Afficher les signalements de l'utilisateur connecté. 
-    public function index(): View
+    // Afficher les signalements de l'utilisateur connecté.
+    public function index(Request $request): View
     {
-        // Récupération des signalements de l'utilisateur connecté.
-        $reports = Report::where('user_id', auth()->id())->latest()->paginate(10);
+        $query = Report::with('category')
+            ->where('user_id', auth()->id());
 
-        // Retourner la vue avec la liste des signalements.
+        // Rechercher dans le titre et la description.
+        if ($request->filled('search')) {
+            $search = $request->search;
+
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%");
+            });
+        }
+
+        $reports = $query->latest()->paginate(10)->withQueryString();
+
         return view('reports.index', compact('reports'));
     }
-    // Afficher le formulaire de création d'un signalement.
+
+    // Afficher le formulaire de création.
     public function create(): View
     {
-        // Récupération des catégories triées par nom.
         $categories = Category::orderBy('name')->get();
 
-        // Retourner le formulaire avec la liste des catégories.
         return view('reports.create', compact('categories'));
     }
 
-    // Enregistrer un nouveau signalement
-
+    // Enregistrer un nouveau signalement.
     public function store(Request $request, RiskAnalyzer $riskAnalyzer): RedirectResponse
     {
-        // Validation des données.
         $validated = $request->validate([
             'category_id' => 'required|exists:categories,id',
             'title' => 'required|string|max:255',
@@ -50,7 +58,7 @@ class ReportController extends Controller
 
         DB::transaction(function () use ($validated, $request, $riskAnalyzer) {
 
-            // Analyse du risque.
+            // Analyser le niveau de risque.
             $analysis = $riskAnalyzer->analyze(
                 $validated['description'],
                 $validated['suspicious_url'] ?? null,
@@ -58,7 +66,7 @@ class ReportController extends Controller
                 $validated['suspicious_email'] ?? null
             );
 
-            // Création du signalement.
+            // Créer le signalement.
             $report = Report::create([
                 'user_id' => auth()->id(),
                 'category_id' => $validated['category_id'],
@@ -69,21 +77,19 @@ class ReportController extends Controller
                 'suspicious_email' => $validated['suspicious_email'] ?? null,
             ]);
 
-            // Enregistrement du score et du niveau de risque.
+            // Enregistrer le score et le niveau de risque.
             $report->risk_score = $analysis['risk_score'];
-            $report->risk_level = $analysis['risk_level'];
+            $report->risk_level = strtolower($analysis['risk_level']);
             $report->save();
 
-            // Enregistrement des indicateurs.
+            // Enregistrer les indicateurs.
             foreach ($analysis['indicators'] as $indicator) {
                 $report->indicators()->create($indicator);
             }
 
-            // Upload des captures d'écran.
+            // Télécharger les captures d'écran.
             if ($request->hasFile('screenshots')) {
-
                 foreach ($request->file('screenshots') as $image) {
-
                     $path = $image->store('reports', 'public');
 
                     $report->screenshots()->create([
@@ -119,7 +125,6 @@ class ReportController extends Controller
     }
 
     // Modifier un signalement.
-
     public function update(
         Request $request,
         Report $report,
@@ -128,7 +133,7 @@ class ReportController extends Controller
 
         abort_unless($report->user_id === auth()->id(), 403);
 
-        // Validation
+        // Valider les données.
         $validated = $request->validate([
             'category_id' => 'required|exists:categories,id',
             'title' => 'required|string|max:255',
@@ -142,7 +147,7 @@ class ReportController extends Controller
 
         DB::transaction(function () use ($validated, $request, $report, $riskAnalyzer) {
 
-            // Recalculate risk
+            // Recalculer le niveau de risque.
             $analysis = $riskAnalyzer->analyze(
                 $validated['description'],
                 $validated['suspicious_url'] ?? null,
@@ -150,30 +155,31 @@ class ReportController extends Controller
                 $validated['suspicious_email'] ?? null
             );
 
-            // Update report
-            $report->update([
-                'category_id' => $validated['category_id'],
-                'title' => $validated['title'],
-                'description' => $validated['description'],
-                'suspicious_url' => $validated['suspicious_url'] ?? null,
-                'suspicious_phone' => $validated['suspicious_phone'] ?? null,
-                'suspicious_email' => $validated['suspicious_email'] ?? null,
-                'risk_score' => $analysis['risk_score'],
-                'risk_level' => strtolower($analysis['risk_level']),
-            ]);
+            // Mettre à jour les informations du signalement.
+            $report->category_id = $validated['category_id'];
+            $report->title = $validated['title'];
+            $report->description = $validated['description'];
+            $report->suspicious_url = $validated['suspicious_url'] ?? null;
+            $report->suspicious_phone = $validated['suspicious_phone'] ?? null;
+            $report->suspicious_email = $validated['suspicious_email'] ?? null;
 
-            // Delete old indicators
+            // Mettre à jour le score et le niveau de risque.
+            $report->risk_score = $analysis['risk_score'];
+            $report->risk_level = strtolower($analysis['risk_level']);
+
+            $report->save();
+
+            // Supprimer les anciens indicateurs.
             $report->indicators()->delete();
 
-            // Insert updated indicators
+            // Enregistrer les nouveaux indicateurs.
             foreach ($analysis['indicators'] as $indicator) {
                 $report->indicators()->create($indicator);
             }
 
-            // Upload new screenshots
+            // Télécharger les nouvelles captures d'écran.
             if ($request->hasFile('screenshots')) {
                 foreach ($request->file('screenshots') as $image) {
-
                     $path = $image->store('reports', 'public');
 
                     $report->screenshots()->create([
@@ -188,24 +194,18 @@ class ReportController extends Controller
             ->with('success', 'Signalement modifié avec succès.');
     }
 
+    // Supprimer une capture d'écran.
     public function deleteScreenshot(
         Report $report,
         $screenshotId
     ): RedirectResponse {
 
-        // Verify report ownership
         abort_unless($report->user_id === auth()->id(), 403);
 
-        // Find screenshot belonging to this report
-        $screenshot = $report->screenshots()
-            ->findOrFail($screenshotId);
+        $screenshot = $report->screenshots()->findOrFail($screenshotId);
 
         DB::transaction(function () use ($screenshot) {
-
-            Storage::disk('public')->delete(
-                $screenshot->image_path
-            );
-
+            Storage::disk('public')->delete($screenshot->image_path);
             $screenshot->delete();
         });
 
@@ -221,13 +221,13 @@ class ReportController extends Controller
 
         DB::transaction(function () use ($report) {
 
+            // Supprimer les fichiers des captures d'écran.
             foreach ($report->screenshots as $screenshot) {
                 Storage::disk('public')->delete($screenshot->image_path);
-                $screenshot->delete();
             }
 
+            $report->screenshots()->delete();
             $report->indicators()->delete();
-
             $report->delete();
         });
 
@@ -235,5 +235,4 @@ class ReportController extends Controller
             ->route('reports.index')
             ->with('success', 'Signalement supprimé avec succès.');
     }
-
 }

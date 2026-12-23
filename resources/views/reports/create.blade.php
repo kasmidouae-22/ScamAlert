@@ -1,183 +1,268 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Créer un signalement - ScamAlert</title>
+@extends('layouts.app')
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f3f4f6;
-            margin: 0;
-            padding: 30px;
-        }
+@section('title', 'Nouveau signalement')
 
-        .container {
-            max-width: 700px;
-            margin: auto;
-            background: white;
-            padding: 30px;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-        }
+@section('content')
 
-        h1 {
-            color: #2563eb;
-            text-align: center;
-        }
+    <div class="report-form">
 
-        label {
-            display: block;
-            margin-top: 18px;
-            font-weight: bold;
-        }
+        {{-- En-tête du formulaire --}}
+        <div class="form-header">
+            <span class="form-badge">SCAMALERT / REPORT</span>
 
-        input, textarea, select {
-            width: 100%;
-            padding: 12px;
-            margin-top: 7px;
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            box-sizing: border-box;
-        }
+            <h1>Signaler une arnaque</h1>
 
-        textarea {
-            min-height: 120px;
-            resize: vertical;
-        }
-
-        button {
-            background: #2563eb;
-            color: white;
-            padding: 13px;
-            border: none;
-            border-radius: 6px;
-            margin-top: 25px;
-            width: 100%;
-            cursor: pointer;
-        }
-
-        .error {
-            color: #dc2626;
-            font-size: 14px;
-        }
-
-        .back {
-            display: inline-block;
-            margin-bottom: 15px;
-        }
-    </style>
-</head>
-
-<body>
-
-<div class="container">
-
-    <a class="back" href="{{ route('reports.index') }}">
-        ← Mes signalements
-    </a>
-
-    <h1>Créer un signalement</h1>
-
-    <p>
-        Signalez une activité suspecte pour aider à protéger
-        les autres utilisateurs.
-    </p>
-
-    @if ($errors->any())
-        <div class="error">
-            <ul>
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
+            <p>
+                Partagez les informations concernant une activité suspecte
+                afin de contribuer à la protection de la communauté.
+            </p>
         </div>
-    @endif
 
-    <form action="{{ route('reports.store') }}"
-          method="POST"
-          enctype="multipart/form-data">
+        {{-- Formulaire principal --}}
+        <div class="form-card">
 
-        @csrf
+            <form action="{{ route('reports.store') }}" method="POST" enctype="multipart/form-data">
 
-        <label for="category_id">Catégorie *</label>
+                @csrf
 
-        <select name="category_id" id="category_id" required>
-            <option value="">Choisir une catégorie</option>
+                {{-- Informations générales --}}
+                <div class="form-section">
+                    <h2>
+                        <i class="fa-solid fa-circle-info me-2"></i>
+                        Informations générales
+                    </h2>
 
-            @foreach ($categories as $category)
-                <option value="{{ $category->id }}"
-                    {{ old('category_id') == $category->id ? 'selected' : '' }}>
-                    {{ $category->name }}
-                </option>
-            @endforeach
-        </select>
+                    <p>Décrivez le signalement avec le maximum de détails.</p>
 
-        <label for="title">Titre *</label>
+                    <div class="form-group">
+                        <label for="category_id">
+                            Catégorie <span class="required">*</span>
+                        </label>
 
-        <input
-            type="text"
-            id="title"
-            name="title"
-            value="{{ old('title') }}"
-            maxlength="255"
-            required
-        >
+                        <select name="category_id" id="category_id" class="@error('category_id') is-invalid @enderror"
+                            required>
 
-        <label for="description">Description *</label>
+                            <option value="">Choisir une catégorie</option>
 
-        <textarea
-            id="description"
-            name="description"
-            required
-        >{{ old('description') }}</textarea>
+                            @foreach($categories as $category)
+                                <option value="{{ $category->id }}" {{ old('category_id') == $category->id ? 'selected' : '' }}>
+                                    {{ $category->name }}
+                                </option>
+                            @endforeach
 
-        <label for="suspicious_url">URL suspecte</label>
+                        </select>
 
-        <input
-            type="url"
-            id="suspicious_url"
-            name="suspicious_url"
-            value="{{ old('suspicious_url') }}"
-            placeholder="https://example.com"
-        >
+                        @error('category_id')
+                            <span class="form-error">{{ $message }}</span>
+                        @enderror
+                    </div>
 
-        <label for="suspicious_phone">Téléphone suspect</label>
+                    <div class="form-group">
+                        <label for="title">
+                            Titre du signalement <span class="required">*</span>
+                        </label>
 
-        <input
-            type="text"
-            id="suspicious_phone"
-            name="suspicious_phone"
-            value="{{ old('suspicious_phone') }}"
-        >
+                        <input type="text" name="title" id="title" value="{{ old('title') }}"
+                            placeholder="Ex : Faux message bancaire" maxlength="255"
+                            class="@error('title') is-invalid @enderror" required>
 
-        <label for="suspicious_email">Email suspect</label>
+                        @error('title')
+                            <span class="form-error">{{ $message }}</span>
+                        @enderror
+                    </div>
 
-        <input
-            type="email"
-            id="suspicious_email"
-            name="suspicious_email"
-            value="{{ old('suspicious_email') }}"
-        >
+                    <div class="form-group">
+                        <label for="description">
+                            Description <span class="required">*</span>
+                        </label>
 
-        <label for="screenshots">Captures d'écran (Maximum 5)</label>
+                        <textarea name="description" id="description" rows="6"
+                            placeholder="Décrivez les faits, le message reçu et les détails de l'arnaque..."
+                            class="@error('description') is-invalid @enderror" required>{{ old('description') }}</textarea>
 
-        <input
-            type="file"
-            id="screenshots"
-            name="screenshots[]"
-            accept=".jpg,.jpeg,.png,.webp"
-            multiple
-        >
+                        @error('description')
+                            <span class="form-error">{{ $message }}</span>
+                        @enderror
+                    </div>
+                </div>
 
-        <button type="submit">
-            Envoyer le signalement
-        </button>
+                <div class="form-divider"></div>
 
-    </form>
+                {{-- Informations suspectes --}}
+                <div class="form-section">
+                    <h2>
+                        <i class="fa-solid fa-triangle-exclamation me-2"></i>
+                        Informations suspectes
+                    </h2>
 
-</div>
+                    <p>Ces informations sont facultatives.</p>
 
-</body>
-</html>
+                    <div class="form-group">
+                        <label for="suspicious_url">
+                            <i class="fa-solid fa-link me-2"></i>
+                            URL suspecte
+                        </label>
+
+                        <input type="url" name="suspicious_url" id="suspicious_url" maxlength="255"
+                            value="{{ old('suspicious_url') }}" placeholder="https://example.com"
+                            class="@error('suspicious_url') is-invalid @enderror">
+
+                        @error('suspicious_url')
+                            <span class="form-error">{{ $message }}</span>
+                        @enderror
+                    </div>
+
+                    <div class="form-group">
+                        <label for="suspicious_phone">
+                            <i class="fa-solid fa-phone me-2"></i>
+                            Numéro de téléphone suspect
+                        </label>
+
+                        <input type="text" name="suspicious_phone" id="suspicious_phone" maxlength="30"
+                            value="{{ old('suspicious_phone') }}" placeholder="+212 6 XX XX XX XX"
+                            class="@error('suspicious_phone') is-invalid @enderror">
+
+                        @error('suspicious_phone')
+                            <span class="form-error">{{ $message }}</span>
+                        @enderror
+                    </div>
+
+                    <div class="form-group">
+                        <label for="suspicious_email">
+                            <i class="fa-solid fa-envelope me-2"></i>
+                            Adresse e-mail suspecte
+                        </label>
+
+                        <input type="email" name="suspicious_email" id="suspicious_email" maxlength="255"
+                            value="{{ old('suspicious_email') }}" placeholder="example@email.com"
+                            class="@error('suspicious_email') is-invalid @enderror">
+
+                        @error('suspicious_email')
+                            <span class="form-error">{{ $message }}</span>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="form-divider"></div>
+
+                {{-- Captures d'écran --}}
+                <div class="form-section">
+                    <h2>
+                        <i class="fa-solid fa-images me-2"></i>
+                        Captures d'écran
+                    </h2>
+
+                    <p>Ajoutez des preuves visuelles pour compléter votre signalement.</p>
+
+                    <div class="upload-area">
+                        <div class="form-group mb-0">
+
+                            <label for="screenshots">
+                                <i class="fa-solid fa-cloud-arrow-up me-2"></i>
+                                Sélectionner des images
+                            </label>
+
+                            <input type="file" name="screenshots[]" id="screenshots" accept=".jpg,.jpeg,.png,.webp" multiple
+                                class="@error('screenshots') is-invalid @enderror @error('screenshots.*') is-invalid @enderror">
+
+                            <span class="form-hint">
+                                Maximum 5 images. Formats : JPG, JPEG, PNG et WEBP.
+                                Taille maximale : 5 Mo par image.
+                            </span>
+
+                            @error('screenshots')
+                                <span class="form-error">{{ $message }}</span>
+                            @enderror
+
+                            @error('screenshots.*')
+                                <span class="form-error">{{ $message }}</span>
+                            @enderror
+
+                            <div id="preview"></div>
+
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Boutons d'action --}}
+                <div class="form-actions">
+
+                    <a href="{{ route('reports.index') }}" class="btn">
+                        <i class="fa-solid fa-arrow-left me-2"></i>
+                        Annuler
+                    </a>
+
+                    <button type="submit" class="btn">
+                        <i class="fa-solid fa-paper-plane me-2"></i>
+                        Envoyer le signalement
+                    </button>
+
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+@endsection
+
+@push('scripts')
+    <script>
+        // Afficher un aperçu des images sélectionnées.
+        const screenshotInput = document.getElementById('screenshots');
+        const preview = document.getElementById('preview');
+
+        screenshotInput.addEventListener('change', function () {
+
+            preview.innerHTML = '';
+
+            const files = Array.from(this.files);
+
+            // Vérifier le nombre maximum de fichiers.
+            if (files.length > 5) {
+                alert('Vous pouvez sélectionner au maximum 5 images.');
+                this.value = '';
+                return;
+            }
+
+            // Vérifier le format et la taille des images.
+            const allowedTypes = [
+                'image/jpeg',
+                'image/png',
+                'image/webp'
+            ];
+
+            for (const file of files) {
+
+                if (!allowedTypes.includes(file.type)) {
+                    alert('Format invalide. Utilisez JPG, JPEG, PNG ou WEBP.');
+                    this.value = '';
+                    preview.innerHTML = '';
+                    return;
+                }
+
+                if (file.size > 5 * 1024 * 1024) {
+                    alert('Chaque image ne doit pas dépasser 5 Mo.');
+                    this.value = '';
+                    preview.innerHTML = '';
+                    return;
+                }
+            }
+
+            // Afficher les aperçus des images.
+            files.forEach(file => {
+
+                const image = document.createElement('img');
+                const imageUrl = URL.createObjectURL(file);
+
+                image.src = imageUrl;
+                image.alt = 'Aperçu de la capture';
+
+                image.onload = function () {
+                    URL.revokeObjectURL(imageUrl);
+                };
+
+                preview.appendChild(image);
+            });
+        });
+    </script>
+@endpush
