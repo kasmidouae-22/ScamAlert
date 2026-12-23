@@ -2,52 +2,141 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Admin\TipController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\ScamIntelligenceController;
+use App\Http\Controllers\Admin\NotificationController;
+use App\Http\Controllers\Admin\ActivityLogController;
 
-// Page d'accueil.
+
+// ==========================================
+// PAGE D'ACCUEIL
+// ==========================================
+
 Route::get('/', function () {
     return view('welcome');
+})->name('home');
+
+
+// ==========================================
+// AUTHENTIFICATION
+// ==========================================
+
+Route::middleware('guest')->group(function () {
+
+    Route::get('/login', [AuthController::class, 'showLogin'])
+        ->name('login');
+
+    Route::post('/login', [AuthController::class, 'login'])
+        ->name('login.submit');
+
 });
 
-// Route pour afficher le tableau de bord administrateur.
-Route::get('/admin/dashboard', [DashboardController::class, 'index'])
-    ->name('admin.dashboard');
 
-// Route pour exporter les statistiques en PDF.
-Route::get('/admin/dashboard/export-pdf', [DashboardController::class, 'exportPdf'])
-    ->name('admin.dashboard.export-pdf');
+// ==========================================
+// DÉCONNEXION
+// ==========================================
 
-// Route pour exporter les statistiques en Excel.
-Route::get('/admin/dashboard/export-excel', [DashboardController::class, 'exportExcel'])
-    ->name('admin.dashboard.export-excel');
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware(['auth', 'active'])
+    ->name('logout');
 
-// Routes pour la gestion des conseils de sécurité.
-Route::resource('admin/tips', TipController::class)
-    ->except(['show'])
-    ->names('admin.tips');
 
-// Routes pour la gestion des signalements.
-Route::get('/admin/reports', [ReportController::class, 'index'])
-    ->name('admin.reports.index');
+// ==========================================
+// ADMINISTRATION
+// ==========================================
 
-// Route pour afficher les détails d'un signalement.
-Route::get('/admin/reports/{report}', [ReportController::class, 'show'])
-    ->name('admin.reports.show');
+Route::middleware(['auth', 'active', 'admin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
 
-// Route pour afficher la liste des utilisateurs.
-Route::get('/admin/users', [UserController::class, 'index'])
-    ->name('admin.users.index');
+        // DASHBOARD
 
-// Routes pour la gestion des catégories.
-Route::resource('admin/categories', CategoryController::class)
-    ->except(['show'])
-    ->names('admin.categories');
+        Route::get('/dashboard', [DashboardController::class, 'index'])
+            ->name('dashboard');
 
-// Route pour afficher les paramètres de l'administration.
-Route::get('/admin/settings', [SettingController::class, 'index'])
-    ->name('admin.settings.index');
+        Route::get('/dashboard/export-pdf', [DashboardController::class, 'exportPdf'])
+            ->name('dashboard.export-pdf');
+
+        Route::get('/dashboard/export-excel', [DashboardController::class, 'exportExcel'])
+            ->name('dashboard.export-excel');
+
+
+        // NOTIFICATIONS ADMIN
+
+        Route::get('/notifications', [NotificationController::class, 'index'])
+            ->name('notifications.index');
+
+        Route::get('/notifications/export', [NotificationController::class, 'export'])
+            ->name('notifications.export');
+
+        Route::patch('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])
+            ->name('notifications.read-all');
+
+        Route::patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])
+            ->name('notifications.read');
+
+
+        // ACTIVITY LOGS
+
+        Route::get('/activity-logs', [ActivityLogController::class, 'index'])
+            ->name('activity-logs.index');
+
+
+        // GESTION DES CONSEILS DE SÉCURITÉ
+
+        Route::resource('tips', TipController::class)
+            ->except(['show'])
+            ->names('tips');
+
+
+        // GESTION DES SIGNALEMENTS
+
+        Route::get('/reports', [ReportController::class, 'index'])
+            ->name('reports.index');
+
+        Route::get('/reports/{report}', [ReportController::class, 'show'])
+            ->name('reports.show');
+
+        Route::post('/reports/{report}/review', [ReportController::class, 'review'])
+            ->name('reports.review');
+
+
+        // SCAM INTELLIGENCE
+
+        Route::get('/intelligence', [ScamIntelligenceController::class, 'index'])
+            ->name('intelligence.index');
+
+
+        // GESTION DES UTILISATEURS
+
+        Route::get('/users', [UserController::class, 'index'])
+            ->name('users.index');
+
+        Route::patch('/users/{user}/role', [UserController::class, 'updateRole'])
+            ->name('users.update-role');
+
+        Route::patch('/users/{user}/status', [UserController::class, 'toggleStatus'])
+            ->name('users.toggle-status');
+
+
+        // GESTION DES CATÉGORIES
+
+        Route::resource('categories', CategoryController::class)
+            ->except(['show'])
+            ->names('categories');
+
+
+        // PARAMÈTRES DE L'ADMINISTRATION
+
+        Route::get('/settings', [SettingController::class, 'index'])
+            ->name('settings.index');
+
+    });

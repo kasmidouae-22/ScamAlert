@@ -1,10 +1,8 @@
 
 @extends('admin.layouts.app')
 
-{{-- Titre de la page dans le navigateur --}}
 @section('title', 'Gestion des signalements')
 
-{{-- Titre affiché dans l'en-tête de la page --}}
 @section('page-heading')
     Gestion des signalements
 @endsection
@@ -13,7 +11,7 @@
 
 <div class="reports-container">
 
-    {{-- En-tête de la section --}}
+    {{-- En-tête --}}
     <div class="reports-header">
         <div>
             <h2>Liste des signalements</h2>
@@ -26,15 +24,29 @@
         </div>
     </div>
 
+    {{-- Messages --}}
+    @if(session('success'))
+        <div class="alert-success">
+            <i class="fas fa-check-circle"></i>
+            {{ session('success') }}
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="alert-error">
+            <i class="fas fa-exclamation-circle"></i>
+            {{ session('error') }}
+        </div>
+    @endif
+
     {{-- Carte principale --}}
     <div class="reports-card">
 
-        {{-- Formulaire de recherche et de filtrage --}}
+        {{-- Recherche et filtres --}}
         <form method="GET"
               action="{{ route('admin.reports.index') }}"
               class="filters-form">
 
-            {{-- Recherche par ID ou titre --}}
             <div class="search-box">
                 <i class="fas fa-search"></i>
 
@@ -46,7 +58,6 @@
                 >
             </div>
 
-            {{-- Filtrage par statut --}}
             <select name="status" class="filter-select">
                 <option value="">Tous les statuts</option>
 
@@ -66,7 +77,6 @@
                 </option>
             </select>
 
-            {{-- Filtrage par niveau de risque --}}
             <select name="risk_level" class="filter-select">
                 <option value="">Tous les niveaux</option>
 
@@ -86,13 +96,11 @@
                 </option>
             </select>
 
-            {{-- Bouton de recherche --}}
             <button type="submit" class="filter-btn">
                 <i class="fas fa-filter"></i>
                 Filtrer
             </button>
 
-            {{-- Réinitialisation des filtres --}}
             <a href="{{ route('admin.reports.index') }}" class="reset-btn">
                 <i class="fas fa-rotate-left"></i>
                 Réinitialiser
@@ -100,19 +108,18 @@
 
         </form>
 
-        {{-- Tableau principal des signalements --}}
+        {{-- Tableau --}}
         <div class="table-responsive">
 
             <table class="reports-table">
 
-                {{-- En-tête du tableau --}}
                 <thead>
                     <tr>
                         <th>#</th>
                         <th>Titre</th>
                         <th>Utilisateur</th>
                         <th>Catégorie</th>
-                        <th>Score de risque</th>
+                        <th>Score</th>
                         <th>Niveau de risque</th>
                         <th>Statut</th>
                         <th>Date</th>
@@ -120,19 +127,18 @@
                     </tr>
                 </thead>
 
-                {{-- Corps du tableau --}}
                 <tbody>
 
                     @forelse($reports as $report)
 
                         <tr>
 
-                            {{-- Identifiant --}}
+                            {{-- Identifiant non cliquable --}}
                             <td class="report-id">
                                 #{{ $report->id }}
                             </td>
 
-                            {{-- Titre --}}
+                            {{-- Titre non cliquable --}}
                             <td class="report-title">
                                 {{ $report->title }}
                             </td>
@@ -214,13 +220,13 @@
                                 {{ $report->created_at->format('d/m/Y') }}
                             </td>
 
-                            {{-- Action --}}
+                            {{-- Action : seul élément cliquable --}}
                             <td>
-                                <a href="{{ route('admin.reports.show', $report) }}"
+                                <a href="{{ route('admin.reports.show', ['report' => $report->id]) }}"
                                    class="details-btn">
 
                                     <i class="fas fa-eye"></i>
-                                    Détails
+                                    Voir détails
 
                                 </a>
                             </td>
@@ -229,7 +235,6 @@
 
                     @empty
 
-                        {{-- Aucun résultat --}}
                         <tr>
                             <td colspan="9" class="empty-message">
 
@@ -265,18 +270,15 @@
 
 @endsection
 
-
-{{-- Styles CSS spécifiques à cette page --}}
 @push('styles')
 
 <style>
 
-    /* Conteneur principal */
     .reports-container {
         width: 100%;
     }
 
-    /* En-tête de la page */
+    /* En-tête */
     .reports-header {
         display: flex;
         justify-content: space-between;
@@ -298,30 +300,48 @@
         margin: 0;
     }
 
-    /* Badge du nombre total */
+    /* Total */
     .total-badge {
-        background: rgba(139, 92, 246, 0.15);
+        background: rgba(139, 92, 246, .15);
         color: #C4B5FD;
-        border: 1px solid rgba(139, 92, 246, 0.3);
+        border: 1px solid rgba(139, 92, 246, .3);
         padding: 10px 16px;
         border-radius: 10px;
         font-size: 13px;
         font-weight: 600;
     }
 
-    /* Carte principale */
+    /* Carte */
     .reports-card {
         background: #111E40;
-        border: 1px solid rgba(148, 163, 184, 0.12);
+        border: 1px solid rgba(148, 163, 184, .12);
         border-radius: 15px;
         padding: 20px;
         overflow: hidden;
     }
 
-    /* =====================================
-       RECHERCHE ET FILTRES
-    ===================================== */
+    /* Messages */
+    .alert-success,
+    .alert-error {
+        padding: 13px 16px;
+        border-radius: 9px;
+        margin-bottom: 18px;
+        font-size: 13px;
+    }
 
+    .alert-success {
+        color: #86EFAC;
+        background: rgba(34, 197, 94, .12);
+        border: 1px solid rgba(34, 197, 94, .25);
+    }
+
+    .alert-error {
+        color: #FCA5A5;
+        background: rgba(239, 68, 68, .12);
+        border: 1px solid rgba(239, 68, 68, .25);
+    }
+
+    /* Recherche et filtres */
     .filters-form {
         display: grid;
         grid-template-columns: minmax(200px, 2fr) repeat(2, minmax(150px, 1fr)) auto auto;
@@ -347,7 +367,7 @@
         width: 100%;
         height: 42px;
         padding: 0 12px;
-        border: 1px solid rgba(148, 163, 184, 0.2);
+        border: 1px solid rgba(148, 163, 184, .2);
         border-radius: 9px;
         background: #0B1733;
         color: #F8FAFC;
@@ -388,7 +408,7 @@
         text-decoration: none;
         white-space: nowrap;
         cursor: pointer;
-        transition: 0.3s ease;
+        transition: .3s ease;
     }
 
     .filter-btn {
@@ -397,76 +417,54 @@
     }
 
     .reset-btn {
-        background: rgba(148, 163, 184, 0.12);
+        background: rgba(148, 163, 184, .12);
         color: #CBD5E1;
     }
 
-    .filter-btn:hover {
-        opacity: 0.9;
-        transform: translateY(-1px);
+    .filter-btn:hover,
+    .details-btn:hover {
+        opacity: .9;
+        transform: translateY(-2px);
     }
 
     .reset-btn:hover {
-        background: rgba(148, 163, 184, 0.2);
+        background: rgba(148, 163, 184, .2);
         color: white;
     }
 
-    /* =====================================
-       TABLEAU
-    ===================================== */
-
+    /* Tableau */
     .table-responsive {
         width: 100%;
         overflow-x: auto;
     }
 
-    @media (min-width: 1200px) {
-
-        .table-responsive {
-            overflow-x: hidden;
-        }
-
-        .reports-table {
-            table-layout: fixed;
-        }
-
-        .reports-table th,
-        .reports-table td {
-            padding-left: 8px;
-            padding-right: 8px;
-            white-space: normal;
-            overflow-wrap: anywhere;
-        }
-    }
-
     .reports-table {
         width: 100%;
-        min-width: 0;
-        table-layout: auto;
+        min-width: 1050px;
         border-collapse: collapse;
         color: #F8FAFC;
     }
 
     .reports-table thead th {
         color: #94A3B8;
-        font-size: 12px;
+        font-size: 11px;
         font-weight: 600;
         text-transform: uppercase;
         padding: 16px 12px;
         text-align: left;
-        border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+        border-bottom: 1px solid rgba(148, 163, 184, .15);
         white-space: nowrap;
     }
 
     .reports-table tbody td {
         padding: 17px 12px;
         font-size: 13px;
-        border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+        border-bottom: 1px solid rgba(148, 163, 184, .08);
         white-space: nowrap;
     }
 
     .reports-table tbody tr:hover {
-        background: rgba(139, 92, 246, 0.06);
+        background: rgba(139, 92, 246, .08);
     }
 
     /* Identifiant */
@@ -477,8 +475,9 @@
 
     /* Titre */
     .report-title {
+        color: #F8FAFC;
         font-weight: 600;
-        max-width: 220px;
+        max-width: 230px;
         overflow: hidden;
         text-overflow: ellipsis;
     }
@@ -486,7 +485,7 @@
     /* Catégorie */
     .category-badge {
         display: inline-block;
-        background: rgba(34, 211, 238, 0.10);
+        background: rgba(34, 211, 238, .10);
         color: #22D3EE;
         padding: 6px 10px;
         border-radius: 7px;
@@ -494,7 +493,7 @@
         font-weight: 600;
     }
 
-    /* Badges de risque et de statut */
+    /* Badges */
     .risk-badge,
     .status-badge {
         display: inline-flex;
@@ -506,46 +505,27 @@
         font-weight: 600;
     }
 
-    /* Risque élevé */
-    .risk-high {
-        color: #FCA5A5;
-        background: rgba(239, 68, 68, 0.13);
-    }
-
-    /* Risque moyen */
-    .risk-medium {
-        color: #FCD34D;
-        background: rgba(245, 158, 11, 0.13);
-    }
-
-    /* Risque faible */
-    .risk-low {
-        color: #86EFAC;
-        background: rgba(34, 197, 94, 0.13);
-    }
-
-    /* Statut en attente */
-    .status-pending {
-        color: #FCD34D;
-        background: rgba(245, 158, 11, 0.13);
-    }
-
-    /* Statut approuvé */
-    .status-approved {
-        color: #86EFAC;
-        background: rgba(34, 197, 94, 0.13);
-    }
-
-    /* Statut rejeté */
+    .risk-high,
     .status-rejected {
         color: #FCA5A5;
-        background: rgba(239, 68, 68, 0.13);
+        background: rgba(239, 68, 68, .13);
     }
 
-    /* Autres statuts */
+    .risk-medium,
+    .status-pending {
+        color: #FCD34D;
+        background: rgba(245, 158, 11, .13);
+    }
+
+    .risk-low,
+    .status-approved {
+        color: #86EFAC;
+        background: rgba(34, 197, 94, .13);
+    }
+
     .status-other {
         color: #CBD5E1;
-        background: rgba(148, 163, 184, 0.13);
+        background: rgba(148, 163, 184, .13);
     }
 
     /* Date */
@@ -566,14 +546,12 @@
         border-radius: 8px;
         font-size: 12px;
         font-weight: 600;
-        transition: 0.3s ease;
+        transition: .3s ease;
         white-space: nowrap;
     }
 
     .details-btn:hover {
-        background: linear-gradient(135deg, #7C3AED, #4F46E5);
         color: #FFFFFF;
-        transform: translateY(-2px);
     }
 
     /* Aucun résultat */
@@ -615,7 +593,6 @@
 
     /* Responsive */
     @media (max-width: 1000px) {
-
         .filters-form {
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
@@ -626,7 +603,6 @@
     }
 
     @media (max-width: 768px) {
-
         .reports-card {
             padding: 12px;
         }
@@ -637,7 +613,6 @@
     }
 
     @media (max-width: 550px) {
-
         .filters-form {
             grid-template-columns: 1fr;
         }

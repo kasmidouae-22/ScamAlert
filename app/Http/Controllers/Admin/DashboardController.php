@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Report;
 use App\Models\Tip;
+use App\Models\Category;
+use App\Models\ReportIndicator;
+use App\Models\ActivityLog;
 use App\Exports\DashboardExport;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -109,6 +112,12 @@ class DashboardController extends Controller
 
         $reportsQuery = $this->getReportsQuery($period);
 
+        /*
+        |--------------------------------------------------------------------------
+        | 1. Statistiques générales
+        |--------------------------------------------------------------------------
+        */
+
         $totalReports = (clone $reportsQuery)->count();
 
         $previousTotalReports = Report::whereBetween('created_at', [
@@ -128,16 +137,70 @@ class DashboardController extends Controller
             ->where('status', 'pending')
             ->count();
 
+        $approvedReports = (clone $reportsQuery)
+            ->where('status', 'approved')
+            ->count();
+
+        $rejectedReports = (clone $reportsQuery)
+            ->where('status', 'rejected')
+            ->count();
+
+        $highRiskReports = (clone $reportsQuery)
+            ->where('risk_level', 'high')
+            ->count();
+
+        /*
+        |--------------------------------------------------------------------------
+        | 2. Pourcentages des statistiques
+        |--------------------------------------------------------------------------
+        */
+
+        $approvedPercentage = $totalReports > 0
+            ? round(($approvedReports / $totalReports) * 100, 1)
+            : 0;
+
+        $rejectedPercentage = $totalReports > 0
+            ? round(($rejectedReports / $totalReports) * 100, 1)
+            : 0;
+
+        $pendingPercentage = $totalReports > 0
+            ? round(($pendingReports / $totalReports) * 100, 1)
+            : 0;
+
+        $highRiskPercentage = $totalReports > 0
+            ? round(($highRiskReports / $totalReports) * 100, 1)
+            : 0;
+
+        /*
+        |--------------------------------------------------------------------------
+        | 3. Derniers signalements
+        |--------------------------------------------------------------------------
+        */
+
         $recentReports = (clone $reportsQuery)
             ->with(['user', 'category'])
             ->latest()
             ->take(5)
             ->get();
 
+        /*
+        |--------------------------------------------------------------------------
+        | 4. Répartition des niveaux de risque
+        |--------------------------------------------------------------------------
+        */
+
         $riskDistribution = [
-            'high' => (clone $reportsQuery)->where('risk_level', 'high')->count(),
-            'medium' => (clone $reportsQuery)->where('risk_level', 'medium')->count(),
-            'low' => (clone $reportsQuery)->where('risk_level', 'low')->count(),
+            'high' => (clone $reportsQuery)
+                ->where('risk_level', 'high')
+                ->count(),
+
+            'medium' => (clone $reportsQuery)
+                ->where('risk_level', 'medium')
+                ->count(),
+
+            'low' => (clone $reportsQuery)
+                ->where('risk_level', 'low')
+                ->count(),
         ];
 
         $riskPercentages = [];
@@ -148,22 +211,128 @@ class DashboardController extends Controller
                 : 0;
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | 5. Répartition des statuts
+        |--------------------------------------------------------------------------
+        */
+
         $statusDistribution = [
-            'pending' => (clone $reportsQuery)->where('status', 'pending')->count(),
-            'approved' => (clone $reportsQuery)->where('status', 'approved')->count(),
-            'rejected' => (clone $reportsQuery)->where('status', 'rejected')->count(),
+            'pending' => $pendingReports,
+            'approved' => $approvedReports,
+            'rejected' => $rejectedReports,
         ];
+
+        /*
+        |--------------------------------------------------------------------------
+        | 6. Cas critiques
+        |--------------------------------------------------------------------------
+        */
+
+        $criticalCases = $highRiskReports;
+
+        // Signalements à risque élevé qui attendent encore une décision.
+        $pendingHighRiskReports = (clone $reportsQuery)
+            ->with(['user', 'category'])
+            ->where('risk_level', 'high')
+            ->where('status', 'pending')
+            ->latest()
+            ->take(5)
+            ->get();
+
+        $pendingHighRiskCount = (clone $reportsQuery)
+            ->where('risk_level', 'high')
+            ->where('status', 'pending')
+            ->count();
+
+        /*
+        |--------------------------------------------------------------------------
+        | 7. Top catégories
+        |--------------------------------------------------------------------------
+        */
+
+        $topCategories = Category::withCount([
+            'reports' => function ($query) use ($startDate, $now) {
+                $query->whereBetween('created_at', [
+                    $startDate,
+                    $now
+                ]);
+            }
+        ])
+            ->orderByDesc('reports_count')
+            ->take(5)
+            ->get();
+
+        /*
+        |--------------------------------------------------------------------------
+        | 8. Données du graphique des catégories
+        |--------------------------------------------------------------------------
+        */
+
+        $categoryChartLabels = $topCategories
+            ->pluck('name')
+            ->values()
+            ->all();
+
+        $categoryChartData = $topCategories
+            ->pluck('reports_count')
+            ->map(fn ($count) => (int) $count)
+            ->values()
+            ->all();
+
+        /*
+        |--------------------------------------------------------------------------
+        | 9. Indicateurs de risque les plus fréquents
+        |--------------------------------------------------------------------------
+        */
+
+        $riskIndicators = ReportIndicator::query()
+            ->join(
+                'reports',
+                'report_indicators.report_id',
+                '=',
+                'reports.id'
+            )
+            ->whereBetween('reports.created_at', [
+                $startDate,
+                $now
+            ])
+            ->selectRaw('
+                report_indicators.indicator_name as indicator_name,
+                COUNT(*) as occurrences,
+                COUNT(DISTINCT report_indicators.report_id) as reports_count,
+                MAX(report_indicators.points) as max_points,
+                SUM(report_indicators.points) as total_points
+            ')
+            ->groupBy('report_indicators.indicator_name')
+            ->orderByDesc('occurrences')
+            ->take(8)
+            ->get();
+
+        $mostFrequentSignals = $riskIndicators;
+        $mostReportedIndicators = $riskIndicators;
+
+        /*
+        |--------------------------------------------------------------------------
+        | 10. Évolution temporelle des signalements
+        |--------------------------------------------------------------------------
+        */
 
         $monthlyReports = [];
 
         if (in_array($period, ['7days', '30days'])) {
+
             $numberOfDays = $period === '7days' ? 7 : 30;
 
             for ($i = $numberOfDays - 1; $i >= 0; $i--) {
+
                 $day = $now->copy()->subDays($i);
 
                 $count = (clone $reportsQuery)
-                    ->whereDate('created_at', $day->toDateString())
+                    ->whereDate(
+                        'created_at',
+                        $day->toDateString()
+                    )
                     ->count();
 
                 $monthlyReports[] = [
@@ -171,7 +340,9 @@ class DashboardController extends Controller
                     'count' => $count,
                 ];
             }
+
         } else {
+
             $numberOfMonths = match ($period) {
                 '3months' => 3,
                 '12months' => 12,
@@ -179,7 +350,10 @@ class DashboardController extends Controller
             };
 
             for ($i = $numberOfMonths - 1; $i >= 0; $i--) {
-                $month = $now->copy()->startOfMonth()->subMonths($i);
+
+                $month = $now->copy()
+                    ->startOfMonth()
+                    ->subMonths($i);
 
                 $count = (clone $reportsQuery)
                     ->whereYear('created_at', $month->year)
@@ -200,16 +374,55 @@ class DashboardController extends Controller
 
         foreach ($monthlyReports as &$month) {
             $month['height'] = $month['count'] > 0
-                ? max(8, round(($month['count'] / $maxMonthlyReports) * 100))
+                ? max(
+                    8,
+                    round(
+                        ($month['count'] / $maxMonthlyReports) * 100
+                    )
+                )
                 : 0;
         }
 
         unset($month);
 
+        /*
+        |--------------------------------------------------------------------------
+        | 11. Derniers utilisateurs inscrits
+        |--------------------------------------------------------------------------
+        */
+
+        $recentUsers = User::latest()
+            ->take(5)
+            ->get();
+
+        /*
+        |--------------------------------------------------------------------------
+        | 12. Journal des activités administratives
+        |--------------------------------------------------------------------------
+        */
+
+        $recentActivities = ActivityLog::with('admin')
+            ->latest()
+            ->take(8)
+            ->get();
+
+        /*
+        |--------------------------------------------------------------------------
+        | 13. Retourner les données vers le Dashboard
+        |--------------------------------------------------------------------------
+        */
+
         return view('admin.dashboard', compact(
             'totalUsers',
             'totalReports',
             'pendingReports',
+            'approvedReports',
+            'rejectedReports',
+            'highRiskReports',
+            'approvedPercentage',
+            'rejectedPercentage',
+            'pendingPercentage',
+            'highRiskPercentage',
             'totalTips',
             'recentReports',
             'riskDistribution',
@@ -217,7 +430,18 @@ class DashboardController extends Controller
             'statusDistribution',
             'monthlyReports',
             'period',
-            'comparison'
+            'comparison',
+            'topCategories',
+            'criticalCases',
+            'riskIndicators',
+            'mostFrequentSignals',
+            'mostReportedIndicators',
+            'pendingHighRiskReports',
+            'pendingHighRiskCount',
+            'categoryChartLabels',
+            'categoryChartData',
+            'recentUsers',
+            'recentActivities'
         ));
     }
 
@@ -278,9 +502,11 @@ class DashboardController extends Controller
         $monthlyReports = [];
 
         if (in_array($period, ['7days', '30days'])) {
+
             $numberOfDays = $period === '7days' ? 7 : 30;
 
             for ($i = $numberOfDays - 1; $i >= 0; $i--) {
+
                 $day = $now->copy()->subDays($i);
 
                 $monthlyReports[] = [
@@ -290,7 +516,9 @@ class DashboardController extends Controller
                         ->count(),
                 ];
             }
+
         } else {
+
             $numberOfMonths = match ($period) {
                 '3months' => 3,
                 '12months' => 12,
@@ -298,6 +526,7 @@ class DashboardController extends Controller
             };
 
             for ($i = $numberOfMonths - 1; $i >= 0; $i--) {
+
                 $month = $now->copy()->startOfMonth()->subMonths($i);
 
                 $monthlyReports[] = [
