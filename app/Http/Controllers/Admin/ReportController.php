@@ -56,8 +56,15 @@ class ReportController extends Controller
      */
     public function show(Report $report): View
     {
-        $report->load(['user', 'category']);
+        // Charger les relations nécessaires.
+        $report->load([
+            'user',
+            'category',
+            'screenshots',
+            'indicators'
+        ]);
 
+        // Récupérer l'historique des révisions administratives.
         $reviews = ReportReview::with('admin')
             ->where('report_id', $report->id)
             ->latest()
@@ -71,11 +78,11 @@ class ReportController extends Controller
      */
     public function review(Request $request, Report $report): RedirectResponse
     {
-        // Validation des données.
+        // Valider les données reçues.
         $validated = $request->validate([
             'decision' => [
                 'required',
-                Rule::in(['approved', 'rejected']),
+                Rule::in(['confirmed', 'rejected']),
             ],
             'comment' => [
                 'required',
@@ -91,7 +98,7 @@ class ReportController extends Controller
             'comment.max' => 'Le commentaire ne doit pas dépasser 2000 caractères.',
         ]);
 
-        // Vérifier que l'utilisateur connecté est bien un administrateur.
+        // Vérifier que l'utilisateur connecté est un administrateur.
         $admin = $request->user();
 
         if (!$admin || !$admin->isAdmin()) {
@@ -103,10 +110,9 @@ class ReportController extends Controller
         // Enregistrer la décision, l'historique et l'activité.
         DB::transaction(function () use ($report, $validated, $admin, $decision) {
 
-            // Mettre à jour le statut du signalement.
-            $report->update([
-                'status' => $decision,
-            ]);
+            // Mettre à jour le statut sans modifier les champs autorisés du Model.
+            $report->status = $decision;
+            $report->save();
 
             // Enregistrer l'historique de révision.
             ReportReview::create([
@@ -117,14 +123,14 @@ class ReportController extends Controller
             ]);
 
             // Préparer la description de l'activité.
-            $actionLabel = $decision === 'approved'
-                ? 'accepté'
+            $actionLabel = $decision === 'confirmed'
+                ? 'confirmé'
                 : 'rejeté';
 
             // Enregistrer l'action administrative.
             ActivityLog::create([
                 'admin_id' => $admin->id,
-                'action' => $decision === 'approved'
+                'action' => $decision === 'confirmed'
                     ? 'report_approved'
                     : 'report_rejected',
                 'description' => "Le signalement #{$report->id} ({$report->title}) a été {$actionLabel}.",
@@ -134,8 +140,8 @@ class ReportController extends Controller
         });
 
         // Préparer le message de confirmation.
-        $message = $decision === 'approved'
-            ? 'Le signalement a été accepté avec succès.'
+        $message = $decision === 'confirmed'
+            ? 'Le signalement a été confirmé avec succès.'
             : 'Le signalement a été rejeté avec succès.';
 
         return redirect()
