@@ -13,6 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
 
+        // Faire confiance aux en-têtes du proxy pour détecter HTTPS.
+        $middleware->trustProxies(at: '*');
+
         // Enregistrer les alias des middlewares personnalisés.
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
