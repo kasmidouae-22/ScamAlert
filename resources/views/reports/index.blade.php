@@ -64,9 +64,16 @@
                 <p>Everything you need to track your submitted reports.</p>
             </div>
 
-            <div class="dashboard-date">
-                <i class="fa-regular fa-calendar"></i>
-                {{ now()->format('d M Y') }}
+            <div class="dashboard-actions">
+                <a href="{{ route('home') }}" class="dashboard-home-btn">
+                    <i class="fa-solid fa-house"></i>
+                    Accueil
+                </a>
+
+                <div class="dashboard-date">
+                    <i class="fa-regular fa-calendar"></i>
+                    {{ now()->format('d M Y') }}
+                </div>
             </div>
         </div>
 
@@ -653,6 +660,40 @@
             padding: 10px 14px;
             font-size: 11px;
             white-space: nowrap;
+        }
+
+        /* Bouton de retour à la page d'accueil */
+        .dashboard-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .dashboard-home-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            padding: 10px 15px;
+            border-radius: 10px;
+            color: #67e8f9;
+            background: rgba(34, 211, 238, .08);
+            border: 1px solid rgba(34, 211, 238, .25);
+            font-size: 11px;
+            font-weight: 800;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: all .3s ease;
+        }
+
+        .dashboard-home-btn:hover {
+            color: #071421;
+            background: #22d3ee;
+            border-color: #22d3ee;
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(34, 211, 238, .2);
         }
 
         /* =========================================
@@ -1330,6 +1371,11 @@
             .activity-heading {
                 align-items: flex-start;
                 flex-direction: column;
+            }
+
+            .dashboard-actions {
+                width: 100%;
+                justify-content: space-between;
             }
 
             .dashboard-date {

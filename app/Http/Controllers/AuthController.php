@@ -98,8 +98,9 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        // Rediriger vers la page d'accueil après la déconnexion.
         return redirect()
-            ->route('login')
+            ->route('home')
             ->with('success', 'Déconnexion réussie.');
     }
 }
