@@ -8,15 +8,21 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('reports', function (Blueprint $table) {
-            $table->dropColumn('screenshot');
-        });
+        // Vérifier si la colonne existe avant de la supprimer.
+        if (Schema::hasColumn('reports', 'screenshot')) {
+            Schema::table('reports', function (Blueprint $table) {
+                $table->dropColumn('screenshot');
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('reports', function (Blueprint $table) {
-            $table->string('screenshot')->nullable();
-        });
+        // Restaurer la colonne uniquement si elle n'existe pas.
+        if (!Schema::hasColumn('reports', 'screenshot')) {
+            Schema::table('reports', function (Blueprint $table) {
+                $table->string('screenshot')->nullable();
+            });
+        }
     }
 };

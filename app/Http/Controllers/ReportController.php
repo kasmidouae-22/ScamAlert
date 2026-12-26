@@ -13,25 +13,48 @@ use Illuminate\Support\Facades\Storage;
 
 class ReportController extends Controller
 {
-    // Afficher les signalements de l'utilisateur connecté.
+    // Afficher les signalements de l'utilisateur connecté avec recherche et filtres.
     public function index(Request $request): View
     {
+        // Définir les statuts disponibles.
+        $statuses = [
+            'pending',
+            'under_review',
+            'confirmed',
+            'rejected',
+        ];
+
+        // Récupérer uniquement les signalements de l'utilisateur connecté.
         $query = Report::with('category')
             ->where('user_id', auth()->id());
 
-        // Rechercher dans le titre et la description.
+        // Rechercher dans les informations du signalement.
         if ($request->filled('search')) {
-            $search = $request->search;
+            $search = trim($request->search);
 
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhere('suspicious_url', 'like', "%{$search}%")
+                    ->orWhere('suspicious_phone', 'like', "%{$search}%")
+                    ->orWhere('suspicious_email', 'like', "%{$search}%");
             });
         }
 
-        $reports = $query->latest()->paginate(10)->withQueryString();
+        // Filtrer les signalements selon leur statut.
+        if (
+            $request->filled('status') &&
+            in_array($request->status, $statuses, true)
+        ) {
+            $query->where('status', $request->status);
+        }
 
-        return view('reports.index', compact('reports'));
+        // Récupérer les résultats avec pagination.
+        $reports = $query->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('reports.index', compact('reports', 'statuses'));
     }
 
     // Afficher le formulaire de création.

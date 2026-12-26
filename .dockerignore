@@ -1,0 +1,26 @@
+# Fichiers sensibles
+.env
+.env.*
+!.env.example
+
+# Dépendances installées localement
+/vendor
+/node_modules
+
+# Fichiers générés localement
+/public/build
+/public/hot
+
+# Fichiers Git
+.git
+.gitignore
+
+# Fichiers temporaires et logs
+/storage/logs/*
+/storage/framework/cache/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+
+# Fichiers système
+.DS_Store
+Thumbs.db

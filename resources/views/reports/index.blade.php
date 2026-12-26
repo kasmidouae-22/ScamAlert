@@ -90,7 +90,7 @@
 
                 <div class="stat-number">{{ $reports->total() }}</div>
                 <div class="stat-title">Total reports</div>
-                <div class="stat-description">Reports submitted by you</div>
+                <div class="stat-description">Matching reports submitted by you</div>
 
                 <div class="stat-decoration decoration-cyan"></div>
             </article>
@@ -150,6 +150,54 @@
                     {{ $reports->total() }} TOTAL
                 </div>
             </div>
+
+            {{-- RECHERCHE ET FILTRAGE --}}
+            <form action="{{ route('reports.index') }}" method="GET" class="reports-filter-bar">
+
+                <div class="report-search-box">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+
+                    <input type="text" name="search" value="{{ request('search') }}"
+                        placeholder="Search by title, description, URL, phone or email...">
+                </div>
+
+                <div class="report-status-filter">
+                    <i class="fa-solid fa-filter"></i>
+
+                    <select name="status">
+                        <option value="">All statuses</option>
+
+                        <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>
+                            Pending
+                        </option>
+
+                        <option value="under_review" {{ request('status') === 'under_review' ? 'selected' : '' }}>
+                            Under review
+                        </option>
+
+                        <option value="confirmed" {{ request('status') === 'confirmed' ? 'selected' : '' }}>
+                            Confirmed
+                        </option>
+
+                        <option value="rejected" {{ request('status') === 'rejected' ? 'selected' : '' }}>
+                            Rejected
+                        </option>
+                    </select>
+                </div>
+
+                <button type="submit" class="report-filter-btn">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    Search
+                </button>
+
+                @if(request()->filled('search') || request()->filled('status'))
+                    <a href="{{ route('reports.index') }}" class="report-reset-btn">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        Reset
+                    </a>
+                @endif
+
+            </form>
 
             <div class="reports-grid">
 
@@ -292,19 +340,37 @@
 
                         <span class="section-kicker">YOUR SECURITY JOURNEY</span>
 
-                        <h3>No reports submitted yet</h3>
+                        @if(request()->filled('search') || request()->filled('status'))
 
-                        <p>
-                            Your report history is currently empty.
-                            If you encounter a suspicious activity online,
-                            you can report it here and help protect others.
-                        </p>
+                            <h3>No matching reports found</h3>
 
-                        <a href="{{ route('reports.create') }}" class="hero-create-btn">
-                            <i class="fa-solid fa-plus"></i>
-                            Create your first report
-                            <i class="fa-solid fa-arrow-right arrow-icon"></i>
-                        </a>
+                            <p>
+                                No reports match your search or selected status.
+                                Try changing your search criteria or reset the filters.
+                            </p>
+
+                            <a href="{{ route('reports.index') }}" class="hero-create-btn">
+                                <i class="fa-solid fa-rotate-left"></i>
+                                Reset filters
+                            </a>
+
+                        @else
+
+                            <h3>No reports submitted yet</h3>
+
+                            <p>
+                                Your report history is currently empty.
+                                If you encounter a suspicious activity online,
+                                you can report it here and help protect others.
+                            </p>
+
+                            <a href="{{ route('reports.create') }}" class="hero-create-btn">
+                                <i class="fa-solid fa-plus"></i>
+                                Create your first report
+                                <i class="fa-solid fa-arrow-right arrow-icon"></i>
+                            </a>
+
+                        @endif
 
                     </div>
 
@@ -335,8 +401,8 @@
 @push('styles')
     <style>
         /* =========================================
-               CYBERSHIELD DASHBOARD
-            ========================================= */
+                       CYBERSHIELD DASHBOARD
+                    ========================================= */
 
         .scam-dashboard {
             --cyan: #22d3ee;
@@ -358,10 +424,7 @@
             box-sizing: border-box;
         }
 
-        /* =========================================
-               HERO
-            ========================================= */
-
+        /* HERO */
         .dashboard-hero {
             position: relative;
             min-height: 340px;
@@ -373,10 +436,7 @@
             margin-bottom: 42px;
             border-radius: 25px;
             border: 1px solid rgba(34, 211, 238, .2);
-
-            background:
-                linear-gradient(110deg, rgba(10, 24, 44, .98) 0%, rgba(12, 22, 42, .94) 55%, rgba(30, 23, 63, .92) 100%);
-
+            background: linear-gradient(110deg, rgba(10, 24, 44, .98) 0%, rgba(12, 22, 42, .94) 55%, rgba(30, 23, 63, .92) 100%);
             box-shadow: 0 25px 70px rgba(0, 0, 0, .22);
         }
 
@@ -509,10 +569,7 @@
             opacity: .7;
         }
 
-        /* =========================================
-               HERO VISUAL / ORBITS
-            ========================================= */
-
+        /* HERO VISUAL */
         .hero-visual {
             position: relative;
             z-index: 1;
@@ -536,9 +593,7 @@
             font-size: 47px;
             background: linear-gradient(145deg, rgba(34, 211, 238, .19), rgba(139, 92, 246, .16));
             border: 1px solid rgba(103, 232, 249, .4);
-            box-shadow:
-                0 0 35px rgba(34, 211, 238, .15),
-                inset 0 0 25px rgba(34, 211, 238, .08);
+            box-shadow: 0 0 35px rgba(34, 211, 238, .15), inset 0 0 25px rgba(34, 211, 238, .08);
             transform: rotate(-8deg);
             animation: shieldFloat 5s ease-in-out infinite;
         }
@@ -612,10 +667,7 @@
             white-space: nowrap;
         }
 
-        /* =========================================
-               INTRO
-            ========================================= */
-
+        /* INTRO */
         .dashboard-intro {
             display: flex;
             align-items: flex-end;
@@ -662,7 +714,6 @@
             white-space: nowrap;
         }
 
-        /* Bouton de retour à la page d'accueil */
         .dashboard-actions {
             display: flex;
             align-items: center;
@@ -696,10 +747,7 @@
             box-shadow: 0 7px 20px rgba(34, 211, 238, .2);
         }
 
-        /* =========================================
-               STATISTICS
-            ========================================= */
-
+        /* STATISTICS */
         .dashboard-stats {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -805,10 +853,7 @@
             background: #3b82f6;
         }
 
-        /* =========================================
-               ALERT
-            ========================================= */
-
+        /* ALERT */
         .dashboard-alert {
             display: flex;
             align-items: center;
@@ -822,10 +867,7 @@
             font-size: 12px;
         }
 
-        /* =========================================
-               ACTIVITY SECTION
-            ========================================= */
-
+        /* ACTIVITY SECTION */
         .activity-section {
             margin-bottom: 35px;
         }
@@ -853,10 +895,128 @@
             white-space: nowrap;
         }
 
-        /* =========================================
-               REPORT CARDS
-            ========================================= */
+        /* SEARCH AND FILTER */
+        .reports-filter-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 17px;
+            margin-bottom: 22px;
+            border-radius: 15px;
+            background: linear-gradient(145deg, #111d30, #0c1525);
+            border: 1px solid rgba(148, 163, 184, .14);
+        }
 
+        .report-search-box {
+            position: relative;
+            flex: 1;
+            min-width: 220px;
+        }
+
+        .report-search-box>i {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #22d3ee;
+            font-size: 13px;
+        }
+
+        .report-search-box input,
+        .report-status-filter select {
+            width: 100%;
+            height: 44px;
+            padding: 0 14px;
+            border-radius: 10px;
+            outline: none;
+            color: #e2eaf5;
+            background: #0a1425;
+            border: 1px solid rgba(148, 163, 184, .18);
+            font-size: 11px;
+            transition: .3s ease;
+        }
+
+        .report-search-box input {
+            padding-left: 40px;
+        }
+
+        .report-search-box input::placeholder {
+            color: #71839c;
+        }
+
+        .report-search-box input:focus,
+        .report-status-filter select:focus {
+            border-color: #22d3ee;
+            box-shadow: 0 0 0 3px rgba(34, 211, 238, .08);
+        }
+
+        .report-status-filter {
+            position: relative;
+            width: 180px;
+        }
+
+        .report-status-filter>i {
+            position: absolute;
+            left: 13px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 1;
+            color: #22d3ee;
+            font-size: 11px;
+            pointer-events: none;
+        }
+
+        .report-status-filter select {
+            padding-left: 34px;
+            cursor: pointer;
+        }
+
+        .report-status-filter select option {
+            color: #e2eaf5;
+            background: #101a2c;
+        }
+
+        .report-filter-btn,
+        .report-reset-btn {
+            height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 0 17px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: 800;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: .3s ease;
+        }
+
+        .report-filter-btn {
+            color: #071421;
+            background: linear-gradient(110deg, #22d3ee, #67e8f9);
+            border: none;
+            cursor: pointer;
+        }
+
+        .report-filter-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(34, 211, 238, .2);
+        }
+
+        .report-reset-btn {
+            color: #a5b5ca;
+            background: rgba(148, 163, 184, .07);
+            border: 1px solid rgba(148, 163, 184, .17);
+        }
+
+        .report-reset-btn:hover {
+            color: #67e8f9;
+            border-color: rgba(34, 211, 238, .4);
+        }
+
+        /* REPORT CARDS */
         .reports-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -992,10 +1152,7 @@
             overflow-wrap: anywhere;
         }
 
-        /* =========================================
-               RISK BOX
-            ========================================= */
-
+        /* RISK BOX */
         .modern-risk-box {
             padding: 14px;
             border-radius: 12px;
@@ -1076,10 +1233,7 @@
             transition: width .7s ease;
         }
 
-        /* =========================================
-               METADATA
-            ========================================= */
-
+        /* METADATA */
         .modern-metadata {
             display: flex;
             align-items: center;
@@ -1101,10 +1255,7 @@
             font-size: 10px;
         }
 
-        /* =========================================
-               CARD FOOTER
-            ========================================= */
-
+        /* CARD FOOTER */
         .modern-card-footer {
             display: flex;
             align-items: center;
@@ -1144,10 +1295,7 @@
             gap: 13px;
         }
 
-        /* =========================================
-               EMPTY STATE
-            ========================================= */
-
+        /* EMPTY STATE */
         .modern-empty-state {
             grid-column: 1 / -1;
             position: relative;
@@ -1155,9 +1303,7 @@
             text-align: center;
             padding: 55px 25px;
             border-radius: 20px;
-            background:
-                radial-gradient(ellipse at center, rgba(34, 211, 238, .08), transparent 65%),
-                #101a2c;
+            background: radial-gradient(ellipse at center, rgba(34, 211, 238, .08), transparent 65%), #101a2c;
             border: 1px dashed rgba(34, 211, 238, .24);
         }
 
@@ -1215,10 +1361,7 @@
             line-height: 1.9;
         }
 
-        /* =========================================
-               PAGINATION
-            ========================================= */
-
+        /* PAGINATION */
         .modern-pagination {
             display: flex;
             justify-content: center;
@@ -1249,10 +1392,7 @@
             border-color: #22d3ee !important;
         }
 
-        /* =========================================
-               FOOTER NOTE
-            ========================================= */
-
+        /* FOOTER NOTE */
         .dashboard-footer-note {
             display: flex;
             align-items: center;
@@ -1276,10 +1416,8 @@
             white-space: nowrap;
         }
 
-        /* =========================================
-               ANIMATIONS
-            ========================================= */
 
+        /* ANIMATIONS */
         @keyframes shieldFloat {
 
             0%,
@@ -1316,10 +1454,7 @@
             }
         }
 
-        /* =========================================
-               RESPONSIVE
-            ========================================= */
-
+        /* RESPONSIVE */
         @media (max-width: 900px) {
             .dashboard-hero {
                 padding: 35px;
@@ -1384,6 +1519,24 @@
 
             .dashboard-footer-note {
                 flex-wrap: wrap;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .reports-filter-bar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .report-search-box,
+            .report-status-filter {
+                width: 100%;
+                min-width: 0;
+            }
+
+            .report-filter-btn,
+            .report-reset-btn {
+                width: 100%;
             }
         }
 

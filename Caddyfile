@@ -1,0 +1,12 @@
+:{$PORT:80} {
+    # Définir le dossier public de Laravel
+    root * /app/public
+
+    # Activer la compression des réponses
+    encode zstd gzip
+
+    # Traiter les requêtes avec Laravel
+    php_server {
+        try_files {path} index.php
+    }
+}
